@@ -209,6 +209,11 @@
     if editor {
       content((0, 0), [#metadata((0, 0))<lecfig-grid>])
       content((1, 1), [#metadata((1, 1))<lecfig-grid>])
+      // Tests list pin references in "probe"; a marker at each, where zap really put
+      // it, is compared with the pin geometry in Rust.
+      for r in data.at("probe", default: ()) {
+        content(resolve(r), [#metadata(r)<lecfig-pin>])
+      }
     }
   })
 }

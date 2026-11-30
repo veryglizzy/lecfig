@@ -191,7 +191,10 @@ pub fn pins(el: &Element) -> Vec<(String, Pt)> {
     local_pins(el)
         .into_iter()
         .map(|(name, p)| {
-            let p = if el.flip { Pt(p.0, -p.1) } else { p };
+            // Flipped parts are mirrored; a flipped op-amp only swaps its inputs (zap's
+            // `invert`), its supply pins stay.
+            let mirror = el.flip && (el.kind != "opamp" || matches!(name.as_str(), "minus" | "plus"));
+            let p = if mirror { Pt(p.0, -p.1) } else { p };
             let r = if name.is_empty() { el.id.clone() } else { format!("{}.{name}", el.id) };
             (r, at + p.rot90(el.rot))
         })

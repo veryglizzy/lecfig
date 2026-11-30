@@ -15,6 +15,10 @@ lecfig-core = { path = "crates/core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 
+# Typst, egui and friends are slow unoptimised; the editor's own code stays debuggable.
+[profile.dev.package."*"]
+opt-level = 2
+
 # Smaller plugin file; Typst loads it on every compile.
 [profile.release.package.lecfig-plugin]
 opt-level = "s"

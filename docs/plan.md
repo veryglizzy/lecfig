@@ -2,11 +2,11 @@
 
 This is the canonical plan; the status section below tracks progress.
 
-## Status (2026-10-16)
+## Status (2026-11-30)
 
 | Done | Next |
 | --- | --- |
-| M0 checks; data model with lossless JSON round trip; part catalog with pins probed from zap; renderers for circuit (zap), block (fletcher) and magnetic (cetz) figures; generators `sp`, `ode`, `logic`, `magnetic`, `loop` (block algebra); built-in presets and your own (`lecfig presets save`); Typst plugin + package API; CLI (`course init`, `lecture`, `new`, `edit`, `mv`, `presets`, `png`); editor with embedded Typst render, modal keys for circuits, block diagrams and magnetic figures, autosave, undo; Helix glue (`docs/helix.md`) | Use in lectures and fix what gets in the way; inserting a preset into a non-empty figure; rubber-band selection; freeze to plain zap/fletcher; magnetic backlog (leakage fluxes, three-leg cores) |
+| M0 checks; data model with lossless JSON round trip; part catalog with pins probed from zap; renderers for circuit (zap), block (fletcher) and magnetic (cetz) figures; generators `sp`, `ode`, `logic`, `magnetic`, `loop` (block algebra); built-in presets and your own (`lecfig presets save`); Typst plugin + package API; CLI (`course init`, `lecture`, `new`, `edit`, `mv`, `presets`, `png`); editor with embedded Typst render, modal keys for circuits, block diagrams and magnetic figures, autosave, undo; Helix glue (`docs/helix.md`); one label rule (schema 3: Typst markup, `$math$`); editor rebuilt on one interface for all figure kinds with one command table per mode; test of the Rust pin geometry against the real render | Use in lectures and fix what gets in the way; inserting a preset into a non-empty figure; rubber-band selection; freeze to plain zap/fletcher; magnetic backlog (leakage fluxes, three-leg cores) |
 
 ## Context
 
@@ -17,14 +17,14 @@ Decisions:
 | Topic | Decision |
 | --- | --- |
 | Stack | **Rust everywhere** except the renderer (Typst, unavoidable). Rust core shared by a Typst WASM plugin and a native egui editor. Route A (CircuiTikZ converter) and C (Hilbert) dropped. |
-| Generators | In the Rust core; exposed to Typst via WASM plugin (`#logic`, `#sp`, …) and to the editor directly. Inputs are plain strings whose identifiers are Typst math (`R_1 \|\| (R_3 + C_"load")`), so generated labels are valid Typst math. |
+| Generators | In the Rust core; exposed to Typst via WASM plugin (`#logic`, `#sp`, …) and to the editor directly. Inputs are plain strings whose identifiers are Typst math (`R_1 \|\| (R_3 + C_"load")`); generated labels are those formulas between dollars (`$R_1$`). |
 | Storage | One JSON per figure in `<course>/figs/`. Notes reference it as `#fig("rc-filter")` via a wrapper in the course template (packages cannot read user files). |
 | Diagram types | All equal: schematic, lumped-element network, equivalent circuit, logic diagram (all `kind: "circuit"`, zap), block diagram (`kind: "block"`, fletcher) and magnetic figure (`kind: "magnetic"`: iron core, windings, fluxes; drawn with cetz because zap has no core symbols). Figure stores its `flavor`; the picker adapts to it. |
 | Presets | Recurring figures (ideal transformer, voltage divider, RC low-pass …) are named generator calls, reachable three ways: the Typst call, `lecfig new --preset`, and a preset picker in the editor. A figure made from one keeps its `source`, so it can be regenerated. |
 | Symbols | IEC/DIN throughout (zap `variant: "iec"`). Block style switchable per figure: Laplace (`1/s`, `G(s)`) or time domain (`∫`). |
 | Editor canvas | **Real render**: editor embeds the Typst compiler and shows actual zap/fletcher output; draws only cursor, pins, selection on top. |
 | Editor input | Helix-like modal keymap (draft below), mouse for click-select/drag. Keymap in a config file. |
-| Labels | Auto-numbered for hand-placed parts (R_1, R_2 …, continuing after generated ones); generated parts take the identifier from the expression. Add/edit/delete in editor. |
+| Labels | Typst markup everywhere (schema 3): text as typed, math between dollars, a new line breaks the line. Auto-numbered for hand-placed parts (`$R_1$`, `$R_2$` …, continuing after generated ones); generated parts take the identifier from the expression. Add/edit/delete in editor. |
 | Figures | Numbered (`figure`) with optional caption, label `<fig:name>` for `@fig:name`. |
 | Naming | Both: one Helix key creates auto-named `fig-07`; `lecfig new <name>` when there's time; `lecfig mv` renames. |
 | Notes layout | File per lecture inside a course folder; location anywhere. Tool assumes no paths. |
@@ -78,30 +78,30 @@ lecfig/
 
 ```json
 {
-  "version": 1,
+  "version": 3,
   "kind": "circuit",
   "flavor": "network",
   "style": { "variant": "iec" },
   "source": { "generator": "sp", "expr": "R_1 || (R_3 + C_1)" },
   "elements": [
-    { "id": "r1", "type": "resistor", "from": [0, 0], "to": [2, 0], "label": "R_1",
-      "u": { "content": "U_1" }, "i": { "content": "I_1", "invert": false } },
+    { "id": "r1", "type": "resistor", "from": [0, 0], "to": [2, 0], "label": "$R_1$",
+      "u": { "content": "$U_1$" }, "i": { "content": "$I_1$", "invert": false } },
     { "id": "op1", "type": "opamp", "at": [6, 1], "rot": 0, "flip": false, "label": "" },
     { "id": "n1", "type": "node", "at": [2, 0], "open": false },
-    { "id": "a", "type": "terminal", "at": [-1, 0], "label": "a" }
+    { "id": "a", "type": "terminal", "at": [-1, 0], "label": "$a$" }
   ],
   "wires": [ { "points": ["r1.out", [3, 0], [3, 2], "c1.in"] } ],
   "annotations": [
-    { "type": "voltage", "from": "a", "to": "b", "content": "U_(a b)" },
-    { "type": "current", "on": 0, "at": 0.5, "content": "I" },
-    { "type": "text", "at": [1.5, 4], "content": "U_\"out\" = ..." }
+    { "type": "voltage", "from": "a", "to": "b", "content": "$U_(a b)$" },
+    { "type": "text", "at": [1.5, 4], "content": "Ausgang: $U_\"out\" = ...$" }
   ]
 }
 ```
 
 - Grid units everywhere. Two-terminal parts use `from`/`to` (zap style, pins are the endpoints); multi-pin parts use `at` + `rot` + `flip` with pins from the part catalog.
 - Wires are explicit polylines; endpoints may be pin refs (`"r1.out"`) so wires follow moved parts. Lossless round trip, no auto-routing to drift.
-- `kind: "block"`: nodes `sum` (input signs), `gain`, `integrator`, `tf`, `function`, `box` (generic, markup label), `io` (markup label from schema 2, math before), `branch`; edges `{from, to, label, sign, bends}`; `style.blocks: "laplace" | "time"`.
+- `kind: "block"`: nodes `sum` (input signs), `gain`, `integrator`, `tf`, `function`, `box` (generic block), `io` (text at the start or end of a line), `branch`; edges `{from, to, label, sign, bends}`; `style.blocks: "laplace" | "time"`.
+- Labels (`label`, `u`, `i`, annotation `content`) are Typst markup. Schema 1 and 2 stored most of them as Typst math; reading converts them (a line that is one quoted string becomes text, any other line `$…$`), and the renderer still draws old files as math.
 - `kind: "magnetic"`: core, windings, fluxes, sections and callouts placed on the core instead of the grid; see "Magnetic figures" below.
 - `source` = provenance, so a generated figure can be regenerated.
 - Writes are atomic (temp file + rename in the same folder) so tinymist and file-sync clients never see half-written JSON.
@@ -117,7 +117,7 @@ Course `template.typ` (generated by `lecfig course init`):
 ) #label("fig:" + name)]
 ```
 
-Package API: `render(data)` (dispatch on `kind`), `logic(expr)`, `sp(expr)`, `ode(expr)`, `loop(fwd, fb:)`, `magnetic(expr)`; the generator functions call the plugin and then `render`. Labels rendered with `eval(s, mode: "math")`. Editor mode (`render(data, editor: true)`) adds an invisible frame at known grid bounds so the editor can map pixels ↔ grid exactly.
+Package API: `render(data)` (dispatch on `kind`), `logic(expr)`, `sp(expr)`, `ode(expr)`, `loop(fwd, fb:)`, `magnetic(expr)`; the generator functions call the plugin and then `render`. Labels rendered with `eval(s, mode: "markup")` (older schemas: math). Editor mode (`render(data, editor: true)`) adds invisible markers: `<lecfig-grid>` at grid points (0, 0) and (1, 1), `<lecfig-cell>` on every block-diagram cell in use, and `<lecfig-pin>` at each pin listed in `"probe"` (a test compares those with the pin geometry in Rust).
 
 ## CLI (`lecfig`)
 
@@ -135,12 +135,13 @@ Course root = walk up from `--for FILE` (or cwd) to the `lecfig.toml` marker. He
 
 - eframe/egui window. Background thread compiles a tiny Typst doc (`render(data, editor: true)`, data passed as a virtual file) with the embedded compiler → typst-render pixmap → egui texture. Debounced (~50 ms); keeps last good image and shows Typst errors (e.g. bad label math) in a status bar. Overlay (cursor, pins, selection, wire in progress) drawn instantly from the data model.
 - Autosave after every change (atomic). Undo/redo = snapshot stack of the figure struct.
+- Code (`crates/lecfig/src/editor/`): `doc.rs` is what a figure kind provides (hit-testing, outlines, moving, deleting, texts, turning, placing); `circuit.rs`, `block.rs` and `magnetic.rs` implement it and add the keys only their kind has. `app.rs` holds the state and the actions every kind shares (select, `v`/`x`/Tab, move, delete, label, undo, place). `commands.rs` has one command table per mode; the same table runs a key and fills the side panel, so the panel always lists exactly the keys that act. `menu.rs` pickers, `view.rs` coordinates, `ui.rs` the window.
 - Draft keymap (lives in `~/.config/lecfig/keymap.toml`, defaults in code):
 
 ```
 NORMAL   h j k l move · H J K L move 5 · v/click select · x add to selection
          m move (hjkl, Enter drops) · r rotate · F flip · d delete · y/p copy/paste
-         c change label (INSERT, Typst math, Enter/Esc confirms) · u/U undo/redo
+         c change label (INSERT, Typst markup with $math$, Enter/Esc keeps) · u/U undo/redo
          w wire: hjkl routes, Enter = bend, Enter on pin = finish, Esc cancels
          a annotate: u voltage · i current · n node dot · t terminal · . text
                      · c callout (text with an arrow to what the cursor is on)
@@ -241,26 +242,26 @@ Transformers and magnetic circuits come up regularly in the lectures: an iron co
 
 ```json
 {
-  "version": 1,
+  "version": 3,
   "kind": "magnetic",
   "source": { "generator": "magnetic", "expr": "N_1 : N_2", "fluxes": "split", "ideal": true },
   "style": { "colors": "lecture" },
-  "core": { "shape": "ring", "size": [6, 3.7], "leg": 0.9, "yoke": 0.6, "label": "mu", "gaps": [] },
+  "core": { "shape": "ring", "size": [6, 3.7], "leg": 0.9, "yoke": 0.6, "label": "$mu$", "gaps": [] },
   "windings": [
-    { "id": "w1", "leg": "left", "sense": "cw", "turns": 3, "label": "N_1",
-      "port": { "i": "i_1", "u": "u_1" } },
-    { "id": "w2", "leg": "right", "sense": "cw", "turns": 3, "label": "N_2",
-      "port": { "i": "i_2", "i-dir": "out", "u": "u_2" } }
+    { "id": "w1", "leg": "left", "sense": "cw", "turns": 3, "label": "$N_1$",
+      "port": { "i": "$i_1$", "u": "$u_1$" } },
+    { "id": "w2", "leg": "right", "sense": "cw", "turns": 3, "label": "$N_2$",
+      "port": { "i": "$i_2$", "i-dir": "out", "u": "$u_2$" } }
   ],
   "fluxes": [
     { "id": "f1", "path": "loop", "lane": 0.45, "dir": "cw", "arrows": [{ "leg": "top", "pos": 0.75 }] },
-    { "id": "psi1", "path": "left", "lane": 0.1, "dir": "cw", "label": "Psi_1" }
+    { "id": "psi1", "path": "left", "lane": 0.1, "dir": "cw", "label": "$Psi_1$" }
   ],
   "sections": [{ "id": "s1", "leg": "right", "pos": 0.96 }],
   "annotations": [
-    { "type": "callout", "tone": "magnetic", "content": "Phi_h = Phi_21 - Phi_12",
+    { "type": "callout", "tone": "magnetic", "content": "$Phi_h = Phi_21 - Phi_12$",
       "to": "s1.north", "rel": [0.4, 1.2] },
-    { "type": "callout", "content": "R_1 = 0", "to": "w1.lead2", "rel": [-0.3, -0.9] }
+    { "type": "callout", "content": "$R_1 = 0$", "to": "w1.lead2", "rel": [-0.3, -0.9] }
   ]
 }
 ```
@@ -283,7 +284,7 @@ Transformers and magnetic circuits come up regularly in the lectures: an iron co
 | `gap: "delta"` | air gap in the first leg without a winding, with its label |
 | `arrows: "consumer-generator"` (default) · `"consumer"` | consumer arrows on the primary and generator arrows on the secondary · consumer arrows on both |
 
-Port and flux labels follow the winding label's subscript: `N_1` → `u_1`, `i_1`, `Psi_1`; `N` → `u`, `i`, `Psi`. Identifiers are Typst math, as everywhere else.
+Port and flux labels follow the winding label's subscript: `N_1` → `u_1`, `i_1`, `Psi_1`; `N` → `u`, `i`, `Psi`. Identifiers are Typst math and become formula labels (`$u_1$`).
 
 **Presets.** A preset is a named generator call: `transformer` = `magnetic("N_1 : N_2")`, `ideal-transformer` = `magnetic("N_1 : N_2", fluxes: "split", ideal: true)`, `magnetic-circuit` = `magnetic("N", gap: "delta")`. Built-in ones live in lecfig-core; your own go in `~/.config/lecfig/presets.toml`. Three ways in:
 
@@ -293,7 +294,7 @@ Port and flux labels follow the winding label's subscript: `N_1` → `u_1`, `i_1
 
 The figure keeps `source`, so the editor can change the expression (`N_1 : N_2` → `N_1 : -N_2`) and regenerate. Regenerating drops manual edits, so the editor asks first.
 
-**Editor (magnetic flavor).** The cursor walks the core: `hjkl` moves along a leg or across lanes and turns the corners onto the next leg. Picker: `w` winding, `f` flux loop, `y` flux arrow on a leg, `s` cross-section, `g` air gap; callouts via `a c`. On a selection: `F` reverses a winding's sense or a flux's direction, `+`/`-` changes the drawn turns, `m` moves (windings and arrowheads along their leg, loops across lanes, callout text freely), `c` edits the label. Core size and thicknesses by dragging an edge with the mouse.
+**Editor (magnetic flavor).** The cursor walks the core: `hjkl` moves along a leg or across lanes and turns the corners onto the next leg. Picker: `w` winding, `f` flux loop, `y` flux arrow on a leg, `s` cross-section, `g` air gap; `a` adds a callout pointing at the selection. On a selection: `F` reverses a winding's sense or a flux's direction, `+`/`-` changes the drawn turns, `m` moves (windings and arrowheads along their leg, loops across lanes, callout text freely), `c` edits the label. Core size and thicknesses by dragging an edge with the mouse.
 
 **One geometry for renderer and editor.** Winding strokes, lane lines and terminal positions are computed, not stored. The renderer needs them to draw; the editor needs them for hit-testing and its overlay. So the layout moves into lecfig-core (`magnetic::layout`, data in, absolute points out), the plugin exposes it, and `render-magnetic.typ` only draws what it receives. The Typst spike is the reference implementation and serves as the test oracle for the port.
 

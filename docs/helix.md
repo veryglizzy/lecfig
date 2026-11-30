@@ -26,13 +26,11 @@ e = ":run-shell-command lecfig edit --for \"%{buffer_name}\" --line %{cursor_lin
 | `space l p` | New figure from a preset (edit the binding for other presets; `lecfig presets` lists them) |
 | `space l e` | Reopen the figure whose `#fig("…")` is on the cursor line |
 
-Generic boxes in block diagrams (Regler, Aktuator, Sensor …): `space g` places a block whose label is Typst markup, so text goes in as is and math between dollars (`Führungsgröße $w$`). Text at the start or end of an arrow is an input/output node (`space e`) with the same kind of label, e.g. `Führungsgrößen \ • Soll-Lage`.
+Labels are Typst markup everywhere: text as typed, math between dollars (`$R_1$`, `Führungsgröße $w$`), Shift+Enter for a new line. New parts come with a formula label (`$R_1$`, `$U_1$`); typing replaces it.
 
-Generic boxes in circuits (converters, subsystems): `space b` places a labeled block. Labels are Typst math, so text goes in quotes and `\` breaks lines: `"AC/DC"`, `"DC" \ "DC"`. With the block selected, `+`/`-` and `>`/`<` resize it, `]`/`[` and `}`/`{` add or remove pins on the right and left.
+Generic boxes in block diagrams (Regler, Aktuator, Sensor …): `space g` places a block with any label. Text at the start or end of an arrow is an input/output node (`space e`), e.g. `Führungsgrößen` and `• Soll-Lage` on two lines.
 
-Generic boxes in block diagrams (Regler, Aktuator, Sensor …): `space g` places a block whose label is Typst markup, so text goes in as is and math between dollars (`Führungsgröße $w$`). Text at the start or end of an arrow is an input/output node (`space e`) with the same kind of label, e.g. `Führungsgrößen \ • Soll-Lage`.
-
-Generic boxes in circuits (converters, subsystems): `space b` places a labeled block. Labels are Typst math, so text goes in quotes and `\` breaks lines: `"AC/DC"`, `"DC" \ "DC"`. With the block selected, `+`/`-` and `>`/`<` resize it, `]`/`[` and `}`/`{` add or remove pins on the right and left.
+Generic boxes in circuits (converters, subsystems): `space b` places a labeled block, e.g. `AC/DC`, or `DC` and `DC` on two lines. With the block selected, `+`/`-` and `>`/`<` resize it, `]`/`[` and `}`/`{` add or remove pins on the right and left.
 
 If the editor cannot start, Helix shows the reason in its status line; the editor's own output is in `~/.local/state/lecfig/editor.log`.
 

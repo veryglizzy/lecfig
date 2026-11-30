@@ -17,8 +17,9 @@ install: plugin
     ln -sfn "{{justfile_directory()}}/typst/lecfig" "{{pkg_dir}}/{{version}}"
     cargo install --path crates/lecfig
 
-# Run the Rust tests and compile every Typst test file
+# Compile every Typst test file, then run the Rust tests (the render tests need the
+# Typst packages these compiles put into the cache)
 test: plugin
-    cargo test
     mkdir -p target/typst
     for f in tests/*/*.typ; do typst compile --root . "$f" "target/typst/$(basename "$f" .typ).pdf"; done
+    cargo test
