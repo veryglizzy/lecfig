@@ -2,7 +2,7 @@
 // windings wrapped around its legs, flux paths inside it, ports and callouts.
 // zap has no core or winding symbols, so this file draws with cetz directly,
 // pinned to the cetz version zap 0.6.0 uses.
-#import "common.typ": callout, cetz, facing, labeler, palettes, vec
+#import "common.typ": callout, cetz, facing, labeler, palettes, vec, voltage-arrow
 
 // Coordinates are cetz units (1 = 1 cm), y up, the core centred on the origin.
 // A point on the core is (leg, pos, lane):
@@ -169,12 +169,8 @@
   }
   if "u" in p {
     let (a, b) = if p.at("u-dir", default: "1-2") == "1-2" { (l.t1, l.t2) } else { (l.t2, l.t1) }
-    let along = vec.norm(vec.sub(b, a))
-    let a2 = vec.add(vec.add(a, vec.scale(along, 0.18)), vec.scale(l.out, 0.12))
-    let b2 = vec.add(vec.sub(b, vec.scale(along, 0.18)), vec.scale(l.out, 0.12))
-    let bulge = vec.scale(l.out, 0.5)
-    bezier(a2, b2, vec.add(a2, bulge), vec.add(b2, bulge), stroke: (paint: col, thickness: 0.8pt), mark: (end: ">", fill: col, scale: 1.2))
-    content(vec.add(vec.lerp(a, b, 0.5), vec.scale(l.out, 0.6)), text(fill: col, L(p.u)), anchor: facing(vec.neg(l.out)))
+    // The same arrow as between two nodes of a circuit, bulging away from the core.
+    voltage-arrow(a, b, L(p.u), away: vec.sub(vec.lerp(a, b, 0.5), l.out), color: col)
   }
 }
 

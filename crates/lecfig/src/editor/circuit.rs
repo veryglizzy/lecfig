@@ -252,10 +252,21 @@ fn move_items(c: &mut Circuit, items: &[ItemRef], d: Pt) {
         match a {
             Annotation::Text { at, .. } => *at += d,
             Annotation::Callout { rel, .. } => *rel += d,
-            Annotation::Voltage { bend, .. } => *bend = Some(bend.unwrap_or(0.5) + d.0 + d.1),
+            Annotation::Voltage { bend, .. } => *bend = Some(bent(*bend, d)),
         }
     }
     simplify_wires(c);
+}
+
+/// How far a free voltage arrow bulges when none is stored, as a fraction of its length;
+/// the same default as `voltage-arrow` in typst/lecfig/common.typ.
+const VOLTAGE_BEND: f64 = 0.1;
+
+/// A voltage arrow's bulge after moving it by `d`: up or right bends it further out,
+/// down or left back in; a whole grid step changes it by 0.05.
+fn bent(bend: Option<f64>, d: Pt) -> f64 {
+    let b = bend.unwrap_or(VOLTAGE_BEND) + 0.05 * (d.0 + d.1);
+    (b * 1000.0).round() / 1000.0
 }
 
 /// Drops repeated points, merges straight runs, removes wires of a single point.
@@ -457,7 +468,7 @@ impl Doc for Circuit {
                 match self.annotations.get(*i)? {
                     Annotation::Text { .. } => "move the text",
                     Annotation::Callout { .. } => "move the callout's text (the arrow follows)",
-                    Annotation::Voltage { .. } => "bend the arrow",
+                    Annotation::Voltage { .. } => "bend the arrow (k / l: further out, j / h: back in)",
                 }
                 .into(),
             ),
@@ -1147,6 +1158,23 @@ mod tests {
         let t = c.turn(&[ItemRef::Part(0)], Pt(0.0, 0.0), true).unwrap();
         assert_eq!(c.elements[0].to, Some(Pt(0.0, 2.0)));
         assert_eq!((t.old_end, t.new_end, t.dir), (Pt(2.0, 0.0), Pt(0.0, 2.0), Pt(0.0, 1.0)));
+    }
+
+    #[test]
+    fn voltage_arrows_bend_in_small_steps() {
+        let mut c = sample();
+        c.annotations.push(Annotation::Voltage {
+            from: Target::At(Pt(0.0, 0.0)),
+            to: Target::At(Pt(0.0, 3.0)),
+            content: "$U$".into(),
+            invert: false,
+            bend: None,
+        });
+        c.move_by(&[ItemRef::Note(0)], Pt(0.0, 1.0));
+        c.move_by(&[ItemRef::Note(0)], Pt(1.0, 0.0));
+        assert!(matches!(c.annotations[0], Annotation::Voltage { bend: Some(b), .. } if (b - 0.2).abs() < 1e-9));
+        c.move_by(&[ItemRef::Note(0)], Pt(-3.0, -2.0));
+        assert!(matches!(c.annotations[0], Annotation::Voltage { bend: Some(b), .. } if (b + 0.05).abs() < 1e-9), "negative bends inwards");
     }
 
     #[test]

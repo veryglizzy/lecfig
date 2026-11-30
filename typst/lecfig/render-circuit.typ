@@ -203,6 +203,12 @@
         })
       }
     }
+    // Free voltage arrows bulge away from the middle of the parts.
+    let spots = elements.map(e => ("from", "to", "at").filter(k => k in e).map(k => e.at(k))).flatten().chunks(2)
+    let middle = if spots.len() == 0 { none } else {
+      let (xs, ys) = (spots.map(p => p.at(0)), spots.map(p => p.at(1)))
+      ((calc.min(..xs) + calc.max(..xs)) / 2, (calc.min(..ys) + calc.max(..ys)) / 2)
+    }
     for (n, a) in data.at("annotations", default: ()).enumerate() {
       if a.type == "text" {
         content(a.at("at"), L(a.content))
@@ -213,7 +219,7 @@
           let (_, p, q) = cetz.coordinate.resolve(ctx, resolve(a.from), resolve(a.to))
           let (p, q) = ((p.at(0), p.at(1)), (q.at(0), q.at(1)))
           if a.at("invert", default: false) { (p, q) = (q, p) }
-          voltage-arrow(p, q, L(a.content), bend: a.at("bend", default: 0.5))
+          voltage-arrow(p, q, L(a.content), bend: a.at("bend", default: 0.1), away: middle)
         })
       }
     }

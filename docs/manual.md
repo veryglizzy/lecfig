@@ -161,7 +161,7 @@ Wires snap to pins and arrive at a part's pin from the side it faces. Where thre
 
 So for the voltage across two resistors in series, put the cursor on the top node, `a u`, move down to the bottom node, `Enter`. Between two terminals `a` and `b`: cursor on `a`, `a u`, move to `b`, `Enter`.
 
-Changing them afterwards: `c` edits the text, `F` reverses a voltage arrow, `m` then `h j k l` bends it further out or in (callouts and texts: moves the text). A part's own voltage and current arrows follow the part; `F` on the part reverses it with its arrows. A part's current arrow points in the part's direction (from where it was started to where it ends).
+A free voltage arrow is a flat arc that keeps clear of the two points and bulges away from the middle of the circuit, with its name outside. Changing it afterwards: `c` edits the text, `F` reverses it, `m` then `k` / `l` bends it further out and `j` / `h` back in (e.g. to clear the parts it spans), `Enter` keeps it. On callouts and texts, `m` moves the text. A part's own voltage and current arrows follow the part; `F` on the part reverses it with its arrows. A part's current arrow points in the part's direction (from where it was started to where it ends).
 
 ## Block diagrams
 

@@ -35,25 +35,29 @@
   )
 }
 
-// A curved voltage arrow from `a` to `b` (numeric points), bulging by `bend` to the
-// left of a→b (negative: to the right), with its label beyond the bulge.
-#let voltage-arrow(a, b, body, bend: 0.5, color: black) = {
+// A voltage arrow from `a` to `b` (numeric points): a flat arc that keeps clear of the
+// two points and bulges away from `away` (the middle of the figure; without it, to the
+// left of a→b), with its label outside the apex. `bend` is the bulge as a fraction of
+// the arc's length; negative bends the other way. Mirrored in the editor (circuit.rs).
+#let voltage-arrow(a, b, body, bend: 0.1, away: none, color: black) = {
   import cetz.draw: *
-  let along = vec.norm(vec.sub(b, a))
+  let d = vec.dist(a, b)
+  if d < 1e-6 { return }
+  let along = vec.scale(vec.sub(b, a), 1 / d)
   let left = (-along.at(1), along.at(0))
-  let off = vec.scale(left, bend)
-  let a2 = vec.add(vec.add(a, vec.scale(along, 0.15)), vec.scale(off, 0.25))
-  let b2 = vec.add(vec.sub(b, vec.scale(along, 0.15)), vec.scale(off, 0.25))
-  bezier(
-    a2,
-    b2,
-    vec.add(a2, off),
-    vec.add(b2, off),
-    stroke: (paint: color, thickness: 0.8pt),
-    mark: (end: ">", fill: color, scale: 1.1),
-  )
-  let mid = vec.add(vec.lerp(a, b, 0.5), vec.scale(off, 1.0))
-  content(mid, text(fill: color, body), anchor: facing(vec.neg(off)), padding: 0.08)
+  let mid = vec.lerp(a, b, 0.5)
+  let side = if away != none and vec.dot(vec.sub(mid, away), left) < 0 { vec.neg(left) } else { left }
+  let gap = calc.min(0.2 * d, 0.45)
+  let sag = bend * (d - 2 * gap)
+  // The ends rise with the bulge, so a bent-out arrow clears the parts it spans.
+  let lift = vec.scale(side, 0.4 * sag)
+  let (p, q) = (vec.add(vec.add(a, vec.scale(along, gap)), lift), vec.add(vec.sub(b, vec.scale(along, gap)), lift))
+  let apex = vec.add(mid, vec.scale(side, 1.4 * sag))
+  let stroke = (paint: color, thickness: 0.7pt)
+  let tip = (end: "stealth", fill: color, scale: 0.8)
+  if calc.abs(sag) < 0.01 { line(p, q, stroke: stroke, mark: tip) } else { arc-through(p, apex, q, stroke: stroke, mark: tip) }
+  let out = if sag < 0 { vec.neg(side) } else { side }
+  content(vec.add(apex, vec.scale(out, 0.08)), text(fill: color, body), anchor: facing(vec.neg(out)), padding: 0.04)
 }
 
 // A current arrow head on the longest segment of a polyline (numeric points), with
