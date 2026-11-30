@@ -21,8 +21,7 @@ pub fn schema_version() -> Vec<u8> {
 /// generate(generator, expr, options as JSON) → figure JSON.
 #[wasm_func]
 pub fn generate(generator: &[u8], expr: &[u8], options: &[u8]) -> Result<Vec<u8>, String> {
-    let options: serde_json::Map<String, serde_json::Value> =
-        serde_json::from_slice(options).map_err(|e| format!("lecfig: options: {e}"))?;
+    let options: serde_json::Map<String, serde_json::Value> = serde_json::from_slice(options).map_err(|e| format!("lecfig: options: {e}"))?;
     let fig = generators::generate(text(generator)?, text(expr)?, &options).map_err(|e| e.0)?;
     Ok(fig.to_json().into_bytes())
 }

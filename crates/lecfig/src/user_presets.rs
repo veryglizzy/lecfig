@@ -15,11 +15,7 @@ pub fn dir() -> PathBuf {
 /// Names of your presets, sorted.
 pub fn names() -> Vec<String> {
     let mut v: Vec<String> = std::fs::read_dir(dir())
-        .map(|rd| {
-            rd.flatten()
-                .filter_map(|e| e.file_name().to_string_lossy().strip_suffix(".json").map(String::from))
-                .collect()
-        })
+        .map(|rd| rd.flatten().filter_map(|e| e.file_name().to_string_lossy().strip_suffix(".json").map(String::from)).collect())
         .unwrap_or_default();
     v.sort();
     v

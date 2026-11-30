@@ -35,9 +35,7 @@ struct NoDownload;
 
 impl typst_kit::downloader::Downloader for NoDownload {
     fn stream(&self, _key: &dyn Any, url: &str) -> io::Result<(Option<usize>, Box<dyn Read>)> {
-        Err(io::Error::other(format!(
-            "package not in the local cache ({url}); compile a document that uses it once with `typst compile`"
-        )))
+        Err(io::Error::other(format!("package not in the local cache ({url}); compile a document that uses it once with `typst compile`")))
     }
 }
 
@@ -110,13 +108,7 @@ impl FigWorld {
             system: SystemFiles::new(FsRoot::new(root.to_path_buf()), SystemPackages::new(NoDownload)),
             lecfig,
         };
-        FigWorld {
-            library: LazyHash::new(Library::builder().build()),
-            fonts,
-            files: FileStore::new(loader),
-            main,
-            now: Time::system(),
-        }
+        FigWorld { library: LazyHash::new(Library::builder().build()), fonts, files: FileStore::new(loader), main, now: Time::system() }
     }
 
     pub fn render(&mut self, json: &str, pixel_per_pt: f32) -> Result<Rendered, String> {
@@ -164,14 +156,7 @@ impl FigWorld {
                 _ => None,
             })
             .collect();
-        Ok(Rendered {
-            width: pixmap.width(),
-            height: pixmap.height(),
-            rgba: pixmap.data().to_vec(),
-            transform,
-            cells,
-            pins,
-        })
+        Ok(Rendered { width: pixmap.width(), height: pixmap.height(), rgba: pixmap.data().to_vec(), transform, cells, pins })
     }
 }
 
@@ -255,7 +240,8 @@ mod tests {
     }
 
     fn part(kind: &str, at: Pt, rot: i32, flip: bool, extra: serde_json::Value) -> Element {
-        let mut e = Element { id: format!("{kind}{}{}", rot, if flip { "f" } else { "" }), kind: kind.into(), at: Some(at), rot, flip, ..Default::default() };
+        let mut e =
+            Element { id: format!("{kind}{}{}", rot, if flip { "f" } else { "" }), kind: kind.into(), at: Some(at), rot, flip, ..Default::default() };
         e.extra = extra.as_object().unwrap().clone();
         e
     }
@@ -266,8 +252,26 @@ mod tests {
         let none = serde_json::json!({});
         let mut c = Circuit::default();
         let kinds = [
-            "ground", "earth", "vcc", "vee", "opamp", "npn", "pnp", "nmos", "pmos", "land", "lor", "lxor", "lnand", "lnor", "lxnor", "lnot",
-            "dflipflop", "jkflipflop", "srlatch", "transformer",
+            "ground",
+            "earth",
+            "vcc",
+            "vee",
+            "opamp",
+            "npn",
+            "pnp",
+            "nmos",
+            "pmos",
+            "land",
+            "lor",
+            "lxor",
+            "lnand",
+            "lnor",
+            "lxnor",
+            "lnot",
+            "dflipflop",
+            "jkflipflop",
+            "srlatch",
+            "transformer",
         ];
         for (k, kind) in kinds.into_iter().enumerate() {
             for (j, (rot, flip)) in [(0, false), (90, false), (180, true), (270, true)].into_iter().enumerate() {
@@ -280,11 +284,18 @@ mod tests {
             c.elements.push(g);
         }
         for (k, (w, h, nin, nout)) in [(3, 4, 2, 2), (4, 6, 1, 4), (2, 3, 3, 0), (5, 5, 5, 2)].into_iter().enumerate() {
-            let mut b = part("block", Pt(42.0, -8.0 * k as f64), 90 * k as i32, k == 3, serde_json::json!({"size": [w, h], "inputs": nin, "outputs": nout}));
+            let mut b =
+                part("block", Pt(42.0, -8.0 * k as f64), 90 * k as i32, k == 3, serde_json::json!({"size": [w, h], "inputs": nin, "outputs": nout}));
             b.id = format!("block{k}");
             c.elements.push(b);
         }
-        c.elements.push(Element { id: "r".into(), kind: "resistor".into(), from: Some(Pt(50.0, 0.0)), to: Some(Pt(50.0, 3.0)), ..Default::default() });
+        c.elements.push(Element {
+            id: "r".into(),
+            kind: "resistor".into(),
+            from: Some(Pt(50.0, 0.0)),
+            to: Some(Pt(50.0, 3.0)),
+            ..Default::default()
+        });
         c
     }
 

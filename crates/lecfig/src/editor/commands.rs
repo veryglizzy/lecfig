@@ -37,16 +37,7 @@ pub struct Command {
     pub run: fn(&mut App, K),
 }
 
-const MOVE_KEYS: &[K] = &[
-    K::Char('h'),
-    K::Char('j'),
-    K::Char('k'),
-    K::Char('l'),
-    K::Char('H'),
-    K::Char('J'),
-    K::Char('K'),
-    K::Char('L'),
-];
+const MOVE_KEYS: &[K] = &[K::Char('h'), K::Char('j'), K::Char('k'), K::Char('l'), K::Char('H'), K::Char('J'), K::Char('K'), K::Char('L')];
 
 fn count(n: usize, one: &str) -> String {
     if n == 1 { format!("1 {one}") } else { format!("{n} {one}s") }
@@ -93,13 +84,7 @@ static NORMAL: &[Command] = &[
         help: |app| (!app.doc().items_at(app.cursor).is_empty()).then(|| "add what is under the cursor to the selection (again: the next)".into()),
         run: |app, _| app.add_here(),
     },
-    Command {
-        keys: &[K::Tab],
-        shown: "Tab",
-        group: "select & navigate",
-        help: |app| app.doc().tab_help(app.cursor),
-        run: |app, _| app.tab(),
-    },
+    Command { keys: &[K::Tab], shown: "Tab", group: "select & navigate", help: |app| app.doc().tab_help(app.cursor), run: |app, _| app.tab() },
     Command {
         keys: &[K::Esc],
         shown: "Esc",
@@ -139,20 +124,20 @@ static NORMAL: &[Command] = &[
         help: |app| app.doc().turn_help(&app.sel),
         run: |app, k| app.turn(k == K::Char('r')),
     },
-    Command {
-        keys: &[K::Char('F')],
-        shown: "F",
-        group: "edit",
-        help: |app| app.doc().flip_help(&app.targets()),
-        run: |app, _| app.flip(),
-    },
+    Command { keys: &[K::Char('F')], shown: "F", group: "edit", help: |app| app.doc().flip_help(&app.targets()), run: |app, _| app.flip() },
 ];
 
 /// Normal mode, after the kind's own commands.
 static GENERAL: &[Command] = &[
-    Command { keys: &[K::Char('u'), K::Char('U')], shown: "u / U", group: "general", help: |_| Some("undo / redo".into()), run: |app, k| {
-        if k == K::Char('u') { app.undo() } else { app.redo() }
-    } },
+    Command {
+        keys: &[K::Char('u'), K::Char('U')],
+        shown: "u / U",
+        group: "general",
+        help: |_| Some("undo / redo".into()),
+        run: |app, k| {
+            if k == K::Char('u') { app.undo() } else { app.redo() }
+        },
+    },
     Command {
         keys: &[K::Char('e')],
         shown: "e",
@@ -214,13 +199,8 @@ static MOVE: &[Command] = &[
 ];
 
 /// Cursor keys while drawing (wires, lines, voltage arrows); the kind adds the rest.
-static DRAW: &[Command] = &[Command {
-    keys: MOVE_KEYS,
-    shown: "h j k l",
-    group: "route",
-    help: |_| Some("move the cursor (H J K L: five)".into()),
-    run: App::arrow,
-}];
+static DRAW: &[Command] =
+    &[Command { keys: MOVE_KEYS, shown: "h j k l", group: "route", help: |_| Some("move the cursor (H J K L: five)".into()), run: App::arrow }];
 
 /// The commands of the current mode, in panel order.
 pub fn table(app: &App) -> Vec<&'static Command> {
@@ -297,7 +277,9 @@ pub fn panel(app: &App) -> Panel {
         },
         Mode::Place { kind, .. } => (format!("Placing: {}", doc.part_name(kind)), Some("the part hangs on the cursor until you put it down".into())),
         Mode::Move { .. } => ("Moving".into(), doc.move_help(&app.sel)),
-        Mode::Wire { points } => ("Drawing a wire".into(), Some(format!("{} so far; the light line shows the next stretch", count(points.len(), "point")))),
+        Mode::Wire { points } => {
+            ("Drawing a wire".into(), Some(format!("{} so far; the light line shows the next stretch", count(points.len(), "point"))))
+        }
         Mode::Voltage { .. } => ("Voltage arrow".into(), Some("from the first point to the cursor".into())),
         Mode::Line { bends, .. } => ("Drawing a line".into(), Some(format!("{} so far", count(bends.len(), "bend")))),
     };

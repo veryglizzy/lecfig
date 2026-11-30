@@ -20,7 +20,11 @@ enum B {
     Series(Vec<B>),
     /// Terms with their sign at the sum.
     Parallel(Vec<(bool, B)>),
-    Feedback { fwd: Box<B>, fb: Option<Box<B>>, positive: bool },
+    Feedback {
+        fwd: Box<B>,
+        fb: Option<Box<B>>,
+        positive: bool,
+    },
 }
 
 struct Parser {

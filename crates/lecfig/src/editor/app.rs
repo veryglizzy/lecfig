@@ -8,10 +8,10 @@ use std::path::PathBuf;
 use lecfig_core::generators;
 use lecfig_core::model::{Block, Element, Figure, Pt};
 
+use super::circuit;
 use super::commands::{self, K};
 use super::doc::{self, Doc, ItemRef, PlaceCtx, TextRef, same};
 use super::menu::{Action, Menu};
-use super::circuit;
 
 /// How many steps `u` goes back.
 const UNDO_DEPTH: usize = 500;
@@ -40,15 +40,29 @@ pub enum Mode {
     Menu(Menu),
     Insert(Insert),
     /// A new part hangs on the cursor until Enter or a click puts it down.
-    Place { kind: &'static str, original: Figure, rot: i32 },
+    Place {
+        kind: &'static str,
+        original: Figure,
+        rot: i32,
+    },
     /// The selection follows the cursor keys.
-    Move { original: Figure, delta: Pt },
+    Move {
+        original: Figure,
+        delta: Pt,
+    },
     /// Circuits: a wire with its points so far.
-    Wire { points: Vec<Pt> },
+    Wire {
+        points: Vec<Pt>,
+    },
     /// Circuits: the second point of a voltage arrow.
-    Voltage { from: Pt },
+    Voltage {
+        from: Pt,
+    },
     /// Block diagrams: a line from node `from` with its bends so far.
-    Line { from: String, bends: Vec<Pt> },
+    Line {
+        from: String,
+        bends: Vec<Pt>,
+    },
 }
 
 /// Something only the window can do.
@@ -177,7 +191,11 @@ impl App {
         // The label input has its own undo (Ctrl+Z inside the text).
         if matches!(k, K::Undo | K::Redo) && !matches!(self.mode, Mode::Insert(_)) {
             self.leave_mode();
-            if k == K::Undo { self.undo() } else { self.redo() }
+            if k == K::Undo {
+                self.undo()
+            } else {
+                self.redo()
+            }
             return;
         }
         match &self.mode {
@@ -191,9 +209,10 @@ impl App {
                 let entries = menu.entries();
                 self.mode = Mode::Normal;
                 if let K::Char(c) = k
-                    && let Some(e) = entries.into_iter().find(|e| e.key == c) {
-                        self.pick(e.action);
-                    }
+                    && let Some(e) = entries.into_iter().find(|e| e.key == c)
+                {
+                    self.pick(e.action);
+                }
             }
             _ => {
                 commands::run(self, k);

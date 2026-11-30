@@ -70,7 +70,10 @@ struct Shown {
 /// A mouse drag with the primary button.
 enum Drag {
     /// Moves the selection; `start` is the snapped figure point where it began.
-    Move { start: Pt, original: Box<Figure> },
+    Move {
+        start: Pt,
+        original: Box<Figure>,
+    },
     Pan,
 }
 
@@ -105,9 +108,11 @@ impl Editor {
     pub fn new(ctx: egui::Context, path: PathBuf, fig: Figure) -> Editor {
         let root = path.parent().map(|p| p.to_path_buf()).unwrap_or_default();
         let (jobs, done) = spawn_renderer(root, ctx);
-        let script = std::env::var("LECFIG_SCREENSHOT")
-            .ok()
-            .map(|out| Script { keys: std::env::var("LECFIG_KEYS").unwrap_or_default(), out: PathBuf::from(out), stage: 0 });
+        let script = std::env::var("LECFIG_SCREENSHOT").ok().map(|out| Script {
+            keys: std::env::var("LECFIG_KEYS").unwrap_or_default(),
+            out: PathBuf::from(out),
+            stage: 0,
+        });
         Editor {
             app: App::new(path, fig),
             view: View::default(),
@@ -207,10 +212,12 @@ impl Editor {
     fn mouse(&mut self, ui: &egui::Ui, canvas: Rect, response: &egui::Response) {
         // Zoom with the wheel, about the pointer.
         let scroll = ui.input(|i| i.smooth_scroll_delta.y);
-        if response.hovered() && scroll != 0.0
-            && let Some(m) = response.hover_pos() {
-                self.view.zoom_about(canvas, m, (scroll / 400.0).exp());
-            }
+        if response.hovered()
+            && scroll != 0.0
+            && let Some(m) = response.hover_pos()
+        {
+            self.view.zoom_about(canvas, m, (scroll / 400.0).exp());
+        }
         // Pan with the middle or right button.
         if response.dragged_by(egui::PointerButton::Middle) || response.dragged_by(egui::PointerButton::Secondary) {
             self.pan(response.drag_delta());
@@ -279,9 +286,10 @@ impl Editor {
             }
         }
         if response.drag_stopped()
-            && let Some(Drag::Move { original, .. }) = self.drag.take() {
-                self.app.keep(*original);
-            }
+            && let Some(Drag::Move { original, .. }) = self.drag.take()
+        {
+            self.app.keep(*original);
+        }
     }
 
     fn pan(&mut self, d: Vec2) {
@@ -323,9 +331,8 @@ impl Editor {
                 script.stage = 7;
             }
             _ => {
-                let shot = ctx.input(|i| {
-                    i.events.iter().find_map(|e| if let egui::Event::Screenshot { image, .. } = e { Some(image.clone()) } else { None })
-                });
+                let shot = ctx
+                    .input(|i| i.events.iter().find_map(|e| if let egui::Event::Screenshot { image, .. } = e { Some(image.clone()) } else { None }));
                 if let Some(img) = shot {
                     let rgba: Vec<u8> = img.pixels.iter().flat_map(|p| p.to_array()).collect();
                     let _ = crate::write_png(&script.out, img.size[0] as u32, img.size[1] as u32, &rgba);
@@ -414,10 +421,12 @@ impl Editor {
         let doc = self.app.doc();
         let at = |p: Pt| self.view.to_screen(canvas, p);
         // What a key would act on, while nothing is selected.
-        if matches!(self.app.mode, Mode::Normal) && self.app.sel.is_empty()
-            && let Some(o) = doc.items_at(self.app.cursor).first().and_then(|it| doc.outline(*it)) {
-                self.outline(painter, canvas, &o, false);
-            }
+        if matches!(self.app.mode, Mode::Normal)
+            && self.app.sel.is_empty()
+            && let Some(o) = doc.items_at(self.app.cursor).first().and_then(|it| doc.outline(*it))
+        {
+            self.outline(painter, canvas, &o, false);
+        }
         for it in &self.app.sel {
             if let Some(o) = doc.outline(*it) {
                 self.outline(painter, canvas, &o, true);
@@ -525,10 +534,8 @@ impl Editor {
                         // part) are not meant for this field.
                         out.response.request_focus();
                         let mut state = out.state;
-                        let all = egui::text_selection::CCursorRange::two(
-                            egui::text::CCursor::new(0),
-                            egui::text::CCursor::new(ins.text.chars().count()),
-                        );
+                        let all =
+                            egui::text_selection::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(ins.text.chars().count()));
                         state.cursor.set_char_range(Some(all));
                         state.store(ui.ctx(), out.response.id);
                         ins.focus = false;

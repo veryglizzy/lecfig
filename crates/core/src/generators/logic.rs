@@ -196,12 +196,8 @@ impl Out {
                 let outs: Vec<Pt> = children.iter().map(|c| self.place(c)).collect();
                 let y = outs.iter().map(|p| p.1).sum::<f64>() / outs.len() as f64;
                 self.gates += 1;
-                let mut el = Element {
-                    id: format!("g{}", self.gates),
-                    kind: (*kind).into(),
-                    at: Some(Pt(level(t) as f64 * COL, y)),
-                    ..Default::default()
-                };
+                let mut el =
+                    Element { id: format!("g{}", self.gates), kind: (*kind).into(), at: Some(Pt(level(t) as f64 * COL, y)), ..Default::default() };
                 if children.len() > 2 {
                     el.extra.insert("inputs".into(), Value::from(children.len()));
                 }
@@ -209,11 +205,7 @@ impl Out {
                 for (k, from) in outs.iter().enumerate() {
                     let pin = pins.iter().find(|(n, _)| n == &format!("{}.in{}", el.id, k + 1)).unwrap().1;
                     let mid = pin.0 - 0.5;
-                    let pts = if (from.1 - pin.1).abs() < 1e-9 {
-                        vec![*from, pin]
-                    } else {
-                        vec![*from, Pt(mid, from.1), Pt(mid, pin.1), pin]
-                    };
+                    let pts = if (from.1 - pin.1).abs() < 1e-9 { vec![*from, pin] } else { vec![*from, Pt(mid, from.1), Pt(mid, pin.1), pin] };
                     self.wires.push(Wire { points: pts.into_iter().map(WirePt::At).collect(), ..Default::default() });
                 }
                 let out = pins.iter().find(|(n, _)| n.ends_with(".out")).unwrap().1;
@@ -248,13 +240,7 @@ mod tests {
     #[test]
     fn precedence_and_chains() {
         let (_, t) = parse("a and b or not c").unwrap();
-        assert_eq!(
-            t,
-            L::Gate(
-                "lor",
-                vec![L::Gate("land", vec![L::Var("a".into()), L::Var("b".into())]), L::Gate("lnot", vec![L::Var("c".into())])]
-            )
-        );
+        assert_eq!(t, L::Gate("lor", vec![L::Gate("land", vec![L::Var("a".into()), L::Var("b".into())]), L::Gate("lnot", vec![L::Var("c".into())])]));
         let (_, t) = parse("a & b & c").unwrap();
         assert_eq!(t, L::Gate("land", vec![L::Var("a".into()), L::Var("b".into()), L::Var("c".into())]));
     }

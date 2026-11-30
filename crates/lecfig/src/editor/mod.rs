@@ -35,6 +35,5 @@ pub fn run(path: PathBuf) -> Result<(), String> {
         viewport = viewport.with_active(false);
     }
     let options = eframe::NativeOptions { viewport, ..Default::default() };
-    eframe::run_native(&title, options, Box::new(move |cc| Ok(Box::new(ui::Editor::new(cc.egui_ctx.clone(), path, fig)))))
-        .map_err(|e| e.to_string())
+    eframe::run_native(&title, options, Box::new(move |cc| Ok(Box::new(ui::Editor::new(cc.egui_ctx.clone(), path, fig))))).map_err(|e| e.to_string())
 }

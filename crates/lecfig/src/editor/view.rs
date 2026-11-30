@@ -124,10 +124,7 @@ impl Default for CellMap {
 impl CellMap {
     /// From (cell, page position) pairs, e.g. the cell markers of a render.
     pub fn new(cells: &[(Pt, Pt)]) -> CellMap {
-        CellMap {
-            cols: Axis::new(cells.iter().map(|(c, p)| (c.0, p.0)), 2.2),
-            rows: Axis::new(cells.iter().map(|(c, p)| (c.1, p.1)), 1.6),
-        }
+        CellMap { cols: Axis::new(cells.iter().map(|(c, p)| (c.0, p.0)), 2.2), rows: Axis::new(cells.iter().map(|(c, p)| (c.1, p.1)), 1.6) }
     }
 
     pub fn page(&self, cell: Pt) -> Pt {
@@ -229,12 +226,8 @@ mod tests {
     #[test]
     fn cells_map_both_ways() {
         // Columns 0 and 2 known (1 cm and 6 cm), rows 0 and 1 (1 cm and 2.5 cm).
-        let m = CellMap::new(&[
-            (Pt(0.0, 0.0), Pt(1.0, 1.0)),
-            (Pt(2.0, 0.0), Pt(6.0, 1.0)),
-            (Pt(0.0, 1.0), Pt(1.0, 2.5)),
-            (Pt(2.0, 1.0), Pt(6.0, 2.5)),
-        ]);
+        let m =
+            CellMap::new(&[(Pt(0.0, 0.0), Pt(1.0, 1.0)), (Pt(2.0, 0.0), Pt(6.0, 1.0)), (Pt(0.0, 1.0), Pt(1.0, 2.5)), (Pt(2.0, 1.0), Pt(6.0, 2.5))]);
         assert_eq!(m.page(Pt(1.0, 0.0)), Pt(3.5, 1.0), "interpolated");
         assert_eq!(m.page(Pt(3.0, 2.0)), Pt(8.5, 4.0), "extrapolated with the mean spacing");
         assert_eq!(m.page(Pt(-1.0, 0.0)).0, -1.5);

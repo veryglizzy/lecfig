@@ -163,12 +163,7 @@ static MISC: &[Entry] = &[
     p('b', "labeled block", "block"),
     p('T', "transformer", "transformer"),
 ];
-static SUPPLY: &[Entry] = &[
-    p('g', "ground", "ground"),
-    p('e', "earth", "earth"),
-    p('+', "supply +", "vcc"),
-    p('-', "supply −", "vee"),
-];
+static SUPPLY: &[Entry] = &[p('g', "ground", "ground"), p('e', "earth", "earth"), p('+', "supply +", "vcc"), p('-', "supply −", "vee")];
 static BLOCK: &[Entry] = &[
     p('g', "generic block (any text, $math$)", "box"),
     p('s', "sum", "sum"),

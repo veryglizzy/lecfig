@@ -224,18 +224,20 @@ fn move_items(c: &mut Circuit, items: &[ItemRef], d: Pt) {
         for k in 0..pts.len() {
             if k > 0
                 && let (Some(a), Some(b)) = (pts[k - 1], pts[k])
-                    && (a.0 - b.0).abs() > EPS && (a.1 - b.1).abs() > EPS {
-                        let (a0, b0) = (before[k - 1].unwrap_or(a), before[k].unwrap_or(b));
-                        if (a0.1 - b0.1).abs() < EPS {
-                            let mx = (a.0 + b.0) / 2.0;
-                            out.push(WirePt::At(Pt(mx, a.1)));
-                            out.push(WirePt::At(Pt(mx, b.1)));
-                        } else {
-                            let my = (a.1 + b.1) / 2.0;
-                            out.push(WirePt::At(Pt(a.0, my)));
-                            out.push(WirePt::At(Pt(b.0, my)));
-                        }
-                    }
+                && (a.0 - b.0).abs() > EPS
+                && (a.1 - b.1).abs() > EPS
+            {
+                let (a0, b0) = (before[k - 1].unwrap_or(a), before[k].unwrap_or(b));
+                if (a0.1 - b0.1).abs() < EPS {
+                    let mx = (a.0 + b.0) / 2.0;
+                    out.push(WirePt::At(Pt(mx, a.1)));
+                    out.push(WirePt::At(Pt(mx, b.1)));
+                } else {
+                    let my = (a.1 + b.1) / 2.0;
+                    out.push(WirePt::At(Pt(a.0, my)));
+                    out.push(WirePt::At(Pt(b.0, my)));
+                }
+            }
             out.push(match pts[k] {
                 Some(q) => WirePt::At(q),
                 None => w.points[k].clone(),
@@ -262,17 +264,19 @@ fn simplify_wires(c: &mut Circuit) {
         let mut out: Vec<WirePt> = vec![];
         for p in w.points.drain(..) {
             if let (Some(WirePt::At(last)), WirePt::At(q)) = (out.last(), &p)
-                && same(*last, *q) {
-                    continue;
-                }
+                && same(*last, *q)
+            {
+                continue;
+            }
             if out.len() >= 2
-                && let (WirePt::At(a), WirePt::At(b), WirePt::At(q)) = (&out[out.len() - 2], &out[out.len() - 1], &p) {
-                    let straight = ((a.0 - b.0).abs() < EPS && (b.0 - q.0).abs() < EPS) || ((a.1 - b.1).abs() < EPS && (b.1 - q.1).abs() < EPS);
-                    let between = (b.0 - a.0) * (q.0 - b.0) + (b.1 - a.1) * (q.1 - b.1) > 0.0;
-                    if straight && between {
-                        out.pop();
-                    }
+                && let (WirePt::At(a), WirePt::At(b), WirePt::At(q)) = (&out[out.len() - 2], &out[out.len() - 1], &p)
+            {
+                let straight = ((a.0 - b.0).abs() < EPS && (b.0 - q.0).abs() < EPS) || ((a.1 - b.1).abs() < EPS && (b.1 - q.1).abs() < EPS);
+                let between = (b.0 - a.0) * (q.0 - b.0) + (b.1 - a.1) * (q.1 - b.1) > 0.0;
+                if straight && between {
+                    out.pop();
                 }
+            }
             out.push(p);
         }
         w.points = out;
@@ -541,7 +545,9 @@ impl Doc for Circuit {
 
     fn turn_help(&self, items: &[ItemRef]) -> Option<String> {
         match items {
-            [ItemRef::Part(i)] => Some(if is_two_terminal(&self.elements[*i]) { "turn it about its start (ccw / cw)" } else { "turn it (ccw / cw)" }.into()),
+            [ItemRef::Part(i)] => {
+                Some(if is_two_terminal(&self.elements[*i]) { "turn it about its start (ccw / cw)" } else { "turn it (ccw / cw)" }.into())
+            }
             _ if items.iter().any(|it| matches!(it, ItemRef::Part(_) | ItemRef::Wire(_))) => Some("turn them about the cursor (ccw / cw)".into()),
             _ => None,
         }
@@ -758,9 +764,10 @@ fn length_run(app: &mut App, k: K) {
     // Keep chaining from the end of a part the cursor sits on.
     let new_end = single_target_part(app).and_then(|e| e.to);
     if let (Some(old), Some(new)) = (old_end, new_end)
-        && same(old, app.cursor) {
-            app.cursor = new;
-        }
+        && same(old, app.cursor)
+    {
+        app.cursor = new;
+    }
 }
 
 fn block_value(app: &App, pick: fn((f64, f64, u32, u32)) -> String) -> Option<String> {
@@ -943,13 +950,7 @@ pub fn annotate(app: &mut App, note: Note) {
 
 /// Keys that only circuits have, in normal mode.
 pub static NORMAL: &[Command] = &[
-    Command {
-        keys: &[K::Char('w')],
-        shown: "w",
-        group: "add",
-        help: |_| Some("draw a wire from the cursor".into()),
-        run: |app, _| start_wire(app),
-    },
+    Command { keys: &[K::Char('w')], shown: "w", group: "add", help: |_| Some("draw a wire from the cursor".into()), run: |app, _| start_wire(app) },
     Command {
         keys: &[K::Char('a')],
         shown: "a",
@@ -1064,13 +1065,7 @@ pub static VOLTAGE: &[Command] = &[
         help: |_| Some("set the second point, then type the label".into()),
         run: |app, _| voltage_enter(app),
     },
-    Command {
-        keys: &[K::Esc],
-        shown: "Esc",
-        group: "",
-        help: |_| Some("cancel".into()),
-        run: |app, _| app.mode = Mode::Normal,
-    },
+    Command { keys: &[K::Esc], shown: "Esc", group: "", help: |_| Some("cancel".into()), run: |app, _| app.mode = Mode::Normal },
 ];
 
 /// What the overlay shows besides selection and cursor.

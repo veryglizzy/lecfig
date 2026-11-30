@@ -324,13 +324,7 @@ mod tests {
     #[test]
     fn parallel_binds_tighter() {
         let n = parse("R_1 + R_2 || C_1").unwrap();
-        assert_eq!(
-            n,
-            Net::Series(vec![
-                Net::Leaf("R_1".into()),
-                Net::Parallel(vec![Net::Leaf("R_2".into()), Net::Leaf("C_1".into())])
-            ])
-        );
+        assert_eq!(n, Net::Series(vec![Net::Leaf("R_1".into()), Net::Parallel(vec![Net::Leaf("R_2".into()), Net::Leaf("C_1".into())])]));
     }
 
     #[test]

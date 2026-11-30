@@ -134,14 +134,14 @@ fn main() {
                 .find_map(|(g, e)| e.map(|e| (g, e)));
             new(name, for_file.as_deref(), &kind, flavor, source, preset, &opts, no_edit, force)
         }
-        Cmd::Edit { figure, for_file, line, wait } => figure_arg(figure, for_file.as_deref(), line)
-            .and_then(|figure| course::resolve_figure(&figure, for_file.as_deref()))
-            .and_then(|p| {
-            if !p.exists() {
-                return Err(format!("{} does not exist (create it with `lecfig new`)", p.display()));
-            }
-            if wait { editor::run(p) } else { spawn_editor(&p) }
-        }),
+        Cmd::Edit { figure, for_file, line, wait } => {
+            figure_arg(figure, for_file.as_deref(), line).and_then(|figure| course::resolve_figure(&figure, for_file.as_deref())).and_then(|p| {
+                if !p.exists() {
+                    return Err(format!("{} does not exist (create it with `lecfig new`)", p.display()));
+                }
+                if wait { editor::run(p) } else { spawn_editor(&p) }
+            })
+        }
         Cmd::Mv { old, new, for_file } => course::root_for(for_file.as_deref()).and_then(|root| {
             let changed = course::rename(&root, &old, &new)?;
             println!("renamed {old} → {new}; updated {} file(s)", changed.len());

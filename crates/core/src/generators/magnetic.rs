@@ -7,8 +7,8 @@
 use serde_json::{Map, Value};
 
 use super::{err, opt_bool, opt_str, subscript, with_sub};
-use crate::labels::math;
 use crate::SCHEMA_VERSION;
+use crate::labels::math;
 use crate::model::*;
 
 struct Spec {
@@ -66,11 +66,8 @@ pub fn generate(expr: &str, o: &Map<String, Value>) -> Result<Figure, Error> {
     };
 
     // Subscripts: from the labels, else numbered when there are two windings.
-    let subs: Vec<Option<String>> = specs
-        .iter()
-        .enumerate()
-        .map(|(k, s)| subscript(&s.label).map(String::from).or_else(|| two.then(|| (k + 1).to_string())))
-        .collect();
+    let subs: Vec<Option<String>> =
+        specs.iter().enumerate().map(|(k, s)| subscript(&s.label).map(String::from).or_else(|| two.then(|| (k + 1).to_string()))).collect();
     let sub = |k: usize| subs[k].as_deref();
 
     let legs = ["left", "right"];
@@ -158,11 +155,7 @@ pub fn generate(expr: &str, o: &Map<String, Value>) -> Result<Figure, Error> {
                 (true, false) => format!(" + {s}"),
                 (false, false) => format!(" - {s}"),
             };
-            let h = format!(
-                "Phi_h = {}{}",
-                term(drives_cw[0], phi(s2, s1), true),
-                term(drives_cw[1], phi(s1, s2), false)
-            );
+            let h = format!("Phi_h = {}{}", term(drives_cw[0], phi(s2, s1), true), term(drives_cw[1], phi(s1, s2), false));
             notes.push(callout(Target::Anchor("s1.north".into()), (0.4, 1.2), h, Some("magnetic")));
         }
         _ => {}
@@ -188,16 +181,7 @@ pub fn generate(expr: &str, o: &Map<String, Value>) -> Result<Figure, Error> {
         notes.push(callout(Target::Core(cpt(leg, pos, Some(1.0), None)), rel, g, None));
     }
 
-    Ok(Figure::Magnetic(Magnetic {
-        version: SCHEMA_VERSION,
-        source: None,
-        style: None,
-        core,
-        windings,
-        fluxes,
-        sections,
-        annotations: notes,
-    }))
+    Ok(Figure::Magnetic(Magnetic { version: SCHEMA_VERSION, source: None, style: None, core, windings, fluxes, sections, annotations: notes }))
 }
 
 #[cfg(test)]

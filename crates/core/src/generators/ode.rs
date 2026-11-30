@@ -93,9 +93,7 @@ fn factors(term: &str) -> Vec<String> {
 }
 
 fn is_name(s: &str) -> bool {
-    !s.is_empty()
-        && s.starts_with(|c: char| c.is_alphabetic())
-        && s.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '"')
+    !s.is_empty() && s.starts_with(|c: char| c.is_alphabetic()) && s.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '"')
 }
 
 /// A signal factor: `y`, `y''`, `dot(y)`, `dot.double(y)`, `dot.triple(y)`, `dot.quad(y)`.
@@ -198,9 +196,7 @@ fn parse(expr: &str, out_hint: Option<&str>) -> Result<Parsed, Error> {
             }
             Some((name, 0, _)) => terms.push(Term { sign, coef, signal: name, order: 0 }),
             Some((name, _, _)) => {
-                return err(format!(
-                    "ode: '{text}' differentiates the input {name}; input derivatives need a canonical form (backlog)"
-                ));
+                return err(format!("ode: '{text}' differentiates the input {name}; input derivatives need a canonical form (backlog)"));
             }
             None if mentions(&last, &out) => {
                 return err(format!("ode: '{text}' is nonlinear in {out}; nonlinear terms are on the backlog"));
@@ -361,11 +357,8 @@ pub fn generate(expr: &str, o: &Map<String, Value>) -> Result<Figure, Error> {
     if rhs.is_empty() {
         rhs = "0".into();
     }
-    let steps = if an == "1" {
-        format!("{} = {rhs}", deriv(&p.out, n, p.dots))
-    } else {
-        format!("{} = 1/{} ({rhs})", deriv(&p.out, n, p.dots), group(&an))
-    };
+    let steps =
+        if an == "1" { format!("{} = {rhs}", deriv(&p.out, n, p.dots)) } else { format!("{} = 1/{} ({rhs})", deriv(&p.out, n, p.dots), group(&an)) };
     let mut opts = Map::new();
     opts.insert("steps".into(), Value::String(steps));
     b.source = Some(Source { generator: "ode".into(), expr: expr.into(), options: opts });

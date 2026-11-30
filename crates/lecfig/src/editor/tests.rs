@@ -489,7 +489,8 @@ fn all_keys() -> Vec<K> {
 fn a_key_never_means_two_things_at_once() {
     for (name, a) in states() {
         for k in all_keys() {
-            let applicable: Vec<&str> = commands::table(&a).into_iter().filter(|c| c.keys.contains(&k) && (c.help)(&a).is_some()).map(|c| c.shown).collect();
+            let applicable: Vec<&str> =
+                commands::table(&a).into_iter().filter(|c| c.keys.contains(&k) && (c.help)(&a).is_some()).map(|c| c.shown).collect();
             assert!(applicable.len() <= 1, "{name}: {k:?} is {applicable:?}");
         }
     }

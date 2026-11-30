@@ -105,14 +105,7 @@ fn default_flavor() -> String {
 
 impl Default for Circuit {
     fn default() -> Self {
-        Circuit {
-            version: SCHEMA_VERSION,
-            flavor: default_flavor(),
-            source: None,
-            elements: vec![],
-            wires: vec![],
-            annotations: vec![],
-        }
+        Circuit { version: SCHEMA_VERSION, flavor: default_flavor(), source: None, elements: vec![], wires: vec![], annotations: vec![] }
     }
 }
 
@@ -177,12 +170,8 @@ impl Deco {
         match self {
             Deco::Text(s) if !invert => Deco::Text(s.clone()),
             Deco::Text(s) => Deco::Full { content: s.clone(), invert, anchor: None },
-            Deco::Full { content, anchor, .. } if !invert && anchor.is_none() => {
-                Deco::Text(content.clone())
-            }
-            Deco::Full { content, anchor, .. } => {
-                Deco::Full { content: content.clone(), invert, anchor: anchor.clone() }
-            }
+            Deco::Full { content, anchor, .. } if !invert && anchor.is_none() => Deco::Text(content.clone()),
+            Deco::Full { content, anchor, .. } => Deco::Full { content: content.clone(), invert, anchor: anchor.clone() },
         }
     }
 }
@@ -267,14 +256,7 @@ pub struct Block {
 
 impl Default for Block {
     fn default() -> Self {
-        Block {
-            version: SCHEMA_VERSION,
-            style: BlockStyle::default(),
-            source: None,
-            nodes: vec![],
-            edges: vec![],
-            annotations: vec![],
-        }
+        Block { version: SCHEMA_VERSION, style: BlockStyle::default(), source: None, nodes: vec![], edges: vec![], annotations: vec![] }
     }
 }
 
@@ -490,9 +472,7 @@ impl Figure {
             Figure::Magnetic(m) => m.version,
         };
         if version > SCHEMA_VERSION {
-            return Err(Error(format!(
-                "figure has schema version {version}, this lecfig reads up to {SCHEMA_VERSION}"
-            )));
+            return Err(Error(format!("figure has schema version {version}, this lecfig reads up to {SCHEMA_VERSION}")));
         }
         Ok(fig.upgraded())
     }
@@ -582,11 +562,7 @@ fn normalize(v: Value) -> Value {
         Value::Number(n) => match n.as_f64() {
             Some(f) if n.is_f64() => {
                 let r = (f * 10000.0).round() / 10000.0;
-                if r.fract() == 0.0 && r.abs() < 1e15 {
-                    Value::from(r as i64)
-                } else {
-                    Value::from(r)
-                }
+                if r.fract() == 0.0 && r.abs() < 1e15 { Value::from(r as i64) } else { Value::from(r) }
             }
             _ => Value::Number(n),
         },
@@ -638,10 +614,7 @@ fn compact(v: &Value) -> String {
             format!("[{}]", parts.join(", "))
         }
         Value::Object(o) => {
-            let parts: Vec<String> = o
-                .iter()
-                .map(|(k, v)| format!("{}: {}", serde_json::to_string(k).unwrap(), compact(v)))
-                .collect();
+            let parts: Vec<String> = o.iter().map(|(k, v)| format!("{}: {}", serde_json::to_string(k).unwrap(), compact(v))).collect();
             format!("{{{}}}", parts.join(", "))
         }
         other => serde_json::to_string(other).unwrap(),

@@ -25,10 +25,7 @@ pub fn find_root(start: &Path) -> Result<PathBuf, String> {
             return Ok(dir);
         }
         if !dir.pop() {
-            return Err(format!(
-                "no {MARKER} found in {} or above; create a course with `lecfig course init <folder>`",
-                abs.display()
-            ));
+            return Err(format!("no {MARKER} found in {} or above; create a course with `lecfig course init <folder>`", abs.display()));
         }
     }
 }
@@ -59,23 +56,15 @@ pub fn init(dir: &Path) -> Result<(), String> {
 pub fn lecture(for_file: Option<&Path>) -> Result<PathBuf, String> {
     let root = root_for(for_file)?;
     let dir = match for_file {
-        Some(f) if f.parent().is_some_and(|p| !p.as_os_str().is_empty()) => {
-            fs::canonicalize(f.parent().unwrap()).map_err(|e| e.to_string())?
-        }
+        Some(f) if f.parent().is_some_and(|p| !p.as_os_str().is_empty()) => fs::canonicalize(f.parent().unwrap()).map_err(|e| e.to_string())?,
         _ => root.clone(),
     };
     let today = typst_kit::datetime::Time::system().today(None).ok_or("no system date")?;
-    let date = format!(
-        "{:04}-{:02}-{:02}",
-        today.year().unwrap_or(1970),
-        today.month().unwrap_or(1),
-        today.day().unwrap_or(1)
-    );
+    let date = format!("{:04}-{:02}-{:02}", today.year().unwrap_or(1970), today.month().unwrap_or(1), today.day().unwrap_or(1));
     let path = dir.join(format!("{date}.typ"));
     if !path.exists() {
         let import = relative(&dir, &root.join("template.typ"));
-        fs::write(&path, format!("#import \"{import}\": *\n\n= Lecture {date}\n\n"))
-            .map_err(|e| format!("{}: {e}", path.display()))?;
+        fs::write(&path, format!("#import \"{import}\": *\n\n= Lecture {date}\n\n")).map_err(|e| format!("{}: {e}", path.display()))?;
     }
     Ok(path)
 }

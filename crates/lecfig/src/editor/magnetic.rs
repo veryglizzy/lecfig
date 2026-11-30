@@ -123,10 +123,7 @@ fn position(m: &Magnetic, it: ItemRef) -> Option<Pt> {
 
 /// The first leg without a winding (or gap), in the usual order.
 fn free_leg(m: &Magnetic) -> &'static str {
-    LEGS.iter()
-        .find(|l| !m.windings.iter().any(|w| &w.leg == *l) && !m.core.gaps.iter().any(|g| &g.leg == *l))
-        .copied()
-        .unwrap_or("top")
+    LEGS.iter().find(|l| !m.windings.iter().any(|w| &w.leg == *l) && !m.core.gaps.iter().any(|g| &g.leg == *l)).copied().unwrap_or("top")
 }
 
 /// Applies a move of `d` steps (x right, y up) to an item.
@@ -458,7 +455,10 @@ fn adjust_help(app: &App) -> Option<String> {
         [ItemRef::Flux(_)] => Some("move outward / inward in the core".into()),
         [ItemRef::Gap(_)] => Some("wider / narrower".into()),
         [_] | [] => None,
-        many => many.iter().any(|it| matches!(it, ItemRef::Core | ItemRef::Winding(_) | ItemRef::Flux(_) | ItemRef::Gap(_))).then(|| "more / less of each".into()),
+        many => many
+            .iter()
+            .any(|it| matches!(it, ItemRef::Core | ItemRef::Winding(_) | ItemRef::Flux(_) | ItemRef::Gap(_)))
+            .then(|| "more / less of each".into()),
     }
 }
 

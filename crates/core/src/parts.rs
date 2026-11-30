@@ -134,9 +134,11 @@ fn gate_inputs(n: u32) -> Vec<(String, Pt)> {
 
 /// Size and pin counts of a labeled block: (width, height, left pins, right pins).
 pub fn block_shape(el: &Element) -> (f64, f64, u32, u32) {
-    let size = el.extra.get("size").and_then(|v| v.as_array()).map(|a| {
-        (a.first().and_then(|x| x.as_f64()).unwrap_or(3.0), a.get(1).and_then(|x| x.as_f64()).unwrap_or(4.0))
-    });
+    let size = el
+        .extra
+        .get("size")
+        .and_then(|v| v.as_array())
+        .map(|a| (a.first().and_then(|x| x.as_f64()).unwrap_or(3.0), a.get(1).and_then(|x| x.as_f64()).unwrap_or(4.0)));
     let (w, h) = size.unwrap_or((3.0, 4.0));
     let n = |k: &str| el.extra.get(k).and_then(|v| v.as_u64()).unwrap_or(2) as u32;
     (w, h, n("inputs"), n("outputs"))
@@ -158,12 +160,7 @@ pub fn local_pins(el: &Element) -> Vec<(String, Pt)> {
         // One connection point at the part's position (referenced by the element id).
         "ground" | "earth" | "frame" | "vcc" | "vee" | "node" | "terminal" => vec![(String::new(), Pt(0.0, 0.0))],
         // Primary on the left, secondary on the right; see draw-transformer in Typst.
-        "transformer" => vec![
-            ("p1".into(), Pt(-1.0, 1.0)),
-            ("p2".into(), Pt(-1.0, -1.0)),
-            ("s1".into(), Pt(1.0, 1.0)),
-            ("s2".into(), Pt(1.0, -1.0)),
-        ],
+        "transformer" => vec![("p1".into(), Pt(-1.0, 1.0)), ("p2".into(), Pt(-1.0, -1.0)), ("s1".into(), Pt(1.0, 1.0)), ("s2".into(), Pt(1.0, -1.0))],
         "block" => {
             let (w, h, nin, nout) = block_shape(el);
             let left = side_pins(nin, h).into_iter().enumerate().map(|(k, y)| (format!("in{}", k + 1), Pt(-w / 2.0, y)));
