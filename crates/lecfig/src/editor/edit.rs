@@ -144,6 +144,45 @@ pub fn hit(c: &Circuit, p: Pt) -> Option<Item> {
     best.map(|b| b.1)
 }
 
+/// Everything at `p`, best first (parts, then wires, then annotations, nearest first
+/// within each), so `v` can step through items that sit on top of each other.
+pub fn hits(c: &Circuit, p: Pt) -> Vec<Item> {
+    let mut parts: Vec<(f64, Item)> = vec![];
+    for (i, e) in c.elements.iter().enumerate() {
+        let d = if let (Some(a), Some(b)) = (e.from, e.to) {
+            seg_dist(p, a, b)
+        } else if let Some((lo, hi)) = bbox(c, Item::Element(i)) {
+            if p.0 >= lo.0 && p.0 <= hi.0 && p.1 >= lo.1 && p.1 <= hi.1 { 0.1 } else { f64::MAX }
+        } else {
+            f64::MAX
+        };
+        if d < 0.4 {
+            parts.push((d, Item::Element(i)));
+        }
+    }
+    let mut wires: Vec<(f64, Item)> = vec![];
+    for (i, w) in c.wires.iter().enumerate() {
+        let d = wire_points(c, w).windows(2).map(|s| seg_dist(p, s[0], s[1])).fold(f64::MAX, f64::min);
+        if d < 0.25 {
+            wires.push((d, Item::Wire(i)));
+        }
+    }
+    let mut notes: Vec<(f64, Item)> = vec![];
+    for i in 0..c.annotations.len() {
+        if let Some((lo, hi)) = bbox(c, Item::Annotation(i)) {
+            if p.0 >= lo.0 && p.0 <= hi.0 && p.1 >= lo.1 && p.1 <= hi.1 {
+                notes.push((0.0, Item::Annotation(i)));
+            }
+        }
+    }
+    let mut out = vec![];
+    for mut group in [parts, wires, notes] {
+        group.sort_by(|a, b| a.0.total_cmp(&b.0));
+        out.extend(group.into_iter().map(|(_, it)| it));
+    }
+    out
+}
+
 /// The nearest pin within `r` of `p`.
 pub fn pin_near(c: &Circuit, p: Pt, r: f64) -> Option<(String, Pt)> {
     all_pins(c).into_iter().filter(|(_, q)| q.dist(p) < r).min_by(|a, b| a.1.dist(p).total_cmp(&b.1.dist(p)))
@@ -386,6 +425,14 @@ pub fn flip(c: &mut Circuit, items: &[Item]) {
             if let (Some(a), Some(b)) = (e.from, e.to) {
                 e.from = Some(b);
                 e.to = Some(a);
+            } else if e.kind == "node" {
+                // A dot is either a filled junction or an open circle (line end).
+                let open = e.extra.get("open").and_then(|v| v.as_bool()).unwrap_or(false);
+                if open {
+                    e.extra.remove("open");
+                } else {
+                    e.extra.insert("open".into(), serde_json::Value::Bool(true));
+                }
             } else {
                 e.flip = !e.flip;
             }

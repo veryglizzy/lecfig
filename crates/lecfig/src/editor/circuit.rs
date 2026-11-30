@@ -242,7 +242,17 @@ fn normal(app: &mut App, ch: Option<char>, key: Option<Key>) {
             None => app.message = "nothing placed yet; space opens the picker".into(),
         },
         (Some('v'), _) => {
-            app.sel = edit::hit(circuit(app), app.cursor).into_iter().collect();
+            // Pressed again at the same spot: the next of the items lying there.
+            let all = edit::hits(circuit(app), app.cursor);
+            let next = match app.sel.as_slice() {
+                [cur] => all.iter().position(|x| x == cur).map(|k| all[(k + 1) % all.len()]),
+                _ => None,
+            };
+            app.sel = next.or(all.first().copied()).into_iter().collect();
+            if all.len() > 1 {
+                let k = all.iter().position(|x| Some(x) == app.sel.first()).unwrap_or(0);
+                app.message = format!("{} of {} items here · v again selects the next", k + 1, all.len());
+            }
         }
         (Some('x'), _) => {
             if let Some(it) = edit::hit(circuit(app), app.cursor) {

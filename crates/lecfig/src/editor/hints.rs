@@ -210,7 +210,10 @@ fn circuit(app: &App, c: &Circuit) -> Hints {
             groups.push(("add", add));
             let mut sel: Vec<(&'static str, String)> = vec![
                 ("h j k l", "move the cursor (H J K L: five)".into()),
-                ("v / click", "select what is under the cursor".into()),
+                ("v / click", match edit::hits(c, app.cursor).len() {
+                    n if n > 1 => format!("select what is under the cursor ({n} items here: v again for the next)"),
+                    _ => "select what is under the cursor".into(),
+                }),
                 ("x / shift-click", "add to the selection".into()),
                 ("Tab", "select the next part".into()),
                 ("r / R", "turn the direction of the next part".into()),
@@ -239,7 +242,13 @@ fn circuit(app: &App, c: &Circuit) -> Hints {
                         edit_keys.push(("a i", if e.i.is_some() { "edit the current arrow".into() } else { "add a current arrow".into() }));
                     } else {
                         edit_keys.push(("r / R", "turn (ccw / cw)".into()));
-                        edit_keys.push(("F", if e.kind == "opamp" { "swap + and −".into() } else { "mirror".into() }));
+                        let f = match e.kind.as_str() {
+                            "opamp" => "swap + and −".to_string(),
+                            "node" if e.extra.get("open").and_then(|v| v.as_bool()).unwrap_or(false) => "make it a filled junction dot".into(),
+                            "node" => "make it an open circle (line end)".into(),
+                            _ => "mirror".into(),
+                        };
+                        edit_keys.push(("F", f));
                     }
                     if e.kind == "block" {
                         let (w, h, nin, nout) = parts::block_shape(e);

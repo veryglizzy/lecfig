@@ -1316,6 +1316,31 @@ mod tests {
     }
 
     #[test]
+    fn v_cycles_through_overlapping_items() {
+        // A dot at the end of a 1-unit wire that meets a longer wire: the short wire has
+        // no grid point of its own.
+        let fig = Figure::from_json(r#"{"kind": "circuit", "version": 2,
+            "elements": [{"id": "n3", "type": "node", "at": [-1, -2]}],
+            "wires": [{"points": [[3, -2], [0, -2]]}, {"points": [[0, -2], [-1, -2]]}]}"#).unwrap();
+        let (mut a, ctx) = app(fig);
+        a.cursor = Pt(0.0, -2.0);
+        keys(&mut a, &ctx, "v");
+        assert_eq!(a.sel.len(), 1);
+        let first = a.sel[0];
+        keys(&mut a, &ctx, "v");
+        assert_ne!(a.sel[0], first);
+        assert!(a.sel == vec![Item::Wire(0)] || a.sel == vec![Item::Wire(1)]);
+        // On the dot: F turns it into an open circle and back.
+        a.cursor = Pt(-1.0, -2.0);
+        keys(&mut a, &ctx, "vF");
+        let Figure::Circuit(c) = &a.fig else { panic!() };
+        assert_eq!(c.elements[0].extra.get("open"), Some(&serde_json::Value::Bool(true)));
+        keys(&mut a, &ctx, "F");
+        let Figure::Circuit(c) = &a.fig else { panic!() };
+        assert!(c.elements[0].extra.get("open").is_none());
+    }
+
+    #[test]
     fn placing_on_a_line_forks_it() {
         // System at column 0, output two cells to the right: a free cell between them.
         let fig = Figure::from_json(r#"{"kind": "block", "version": 2, "nodes": [

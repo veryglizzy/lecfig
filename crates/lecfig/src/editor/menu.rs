@@ -46,8 +46,8 @@ pub fn menu(name: &str) -> Vec<&'static Entry> {
         p('u', "voltage source", "vsource"),
         p('i', "current source", "isource"),
         p('g', "ground", "ground"),
-        p('n', "node dot", "node"),
-        p('t', "terminal", "terminal"),
+        p('n', "junction dot (filled)", "node"),
+        p('t', "terminal (open circle)", "terminal"),
         p('b', "labeled block", "block"),
         p('T', "transformer", "transformer"),
         Entry { key: 'B', label: "turn into a block diagram", action: Action::ToBlock },
@@ -62,8 +62,8 @@ pub fn menu(name: &str) -> Vec<&'static Entry> {
         p('U', "controlled voltage source", "dvsource"),
         p('I', "controlled current source", "disource"),
         p('g', "ground", "ground"),
-        p('n', "node dot", "node"),
-        p('t', "terminal", "terminal"),
+        p('n', "junction dot (filled)", "node"),
+        p('t', "terminal (open circle)", "terminal"),
         p('b', "labeled block", "block"),
         p('T', "transformer", "transformer"),
     ];
@@ -76,8 +76,8 @@ pub fn menu(name: &str) -> Vec<&'static Entry> {
         p('f', "n-MOSFET", "nmos"),
         p('o', "op-amp", "opamp"),
         p('g', "ground", "ground"),
-        p('t', "terminal", "terminal"),
-        p('.', "node dot", "node"),
+        p('t', "terminal (open circle)", "terminal"),
+        p('.', "junction dot (filled)", "node"),
         p('b', "labeled block", "block"),
         p('T', "transformer", "transformer"),
     ];
@@ -90,8 +90,8 @@ pub fn menu(name: &str) -> Vec<&'static Entry> {
         p('O', "NOR", "lnor"),
         p('X', "XNOR", "lxnor"),
         p('f', "D flip-flop", "dflipflop"),
-        p('t', "terminal", "terminal"),
-        p('.', "node dot", "node"),
+        p('t', "terminal (open circle)", "terminal"),
+        p('.', "junction dot (filled)", "node"),
         p('b', "labeled block", "block"),
     ];
     static SOURCES: &[Entry] = &[
