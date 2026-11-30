@@ -13,6 +13,7 @@ use serde_json::{Map, Value};
 
 use super::{err, opt_bool};
 use crate::SCHEMA_VERSION;
+use crate::labels::math;
 use crate::model::*;
 
 #[derive(Debug, PartialEq)]
@@ -236,8 +237,8 @@ impl Layout {
                     id,
                     kind: kind.into(),
                     from: Some(at),
-                    to: Some(at.add(Pt(LEAF, 0.0))),
-                    label: label.clone(),
+                    to: Some(at + Pt(LEAF, 0.0)),
+                    label: math(label),
                     ..Default::default()
                 });
                 0.0
@@ -294,12 +295,12 @@ pub fn generate(expr: &str, o: &Map<String, Value>) -> Result<Figure, Error> {
     let terminals = !closed && o.get("terminals").and_then(Value::as_bool).unwrap_or(true);
     let start = if terminals { Pt(1.0, 0.0) } else { Pt(0.0, 0.0) };
     let depth = l.place(&net, start);
-    let end = start.add(Pt(width, 0.0));
+    let end = start + Pt(width, 0.0);
     if terminals {
-        l.elements.push(Element { id: "a".into(), kind: "terminal".into(), at: Some(Pt(0.0, 0.0)), label: "a".into(), ..Default::default() });
-        l.elements.push(Element { id: "b".into(), kind: "terminal".into(), at: Some(end.add(Pt(1.0, 0.0))), label: "b".into(), ..Default::default() });
+        l.elements.push(Element { id: "a".into(), kind: "terminal".into(), at: Some(Pt(0.0, 0.0)), label: math("a"), ..Default::default() });
+        l.elements.push(Element { id: "b".into(), kind: "terminal".into(), at: Some(end + Pt(1.0, 0.0)), label: math("b"), ..Default::default() });
         l.wire(&[Pt(0.0, 0.0), start]);
-        l.wire(&[end, end.add(Pt(1.0, 0.0))]);
+        l.wire(&[end, end + Pt(1.0, 0.0)]);
     }
     if closed {
         let low = -(depth + GAP);
@@ -345,7 +346,7 @@ mod tests {
         let Figure::Circuit(c) = generate("R_1 + (R_2 || C_1)", &Map::new()).unwrap() else { panic!() };
         let kinds: Vec<_> = c.elements.iter().map(|e| e.kind.as_str()).collect();
         assert_eq!(kinds.iter().filter(|k| **k == "node").count(), 2);
-        let c1 = c.elements.iter().find(|e| e.label == "C_1").unwrap();
+        let c1 = c.elements.iter().find(|e| e.label == "$C_1$").unwrap();
         assert_eq!(c1.kind, "capacitor");
         assert_eq!(c1.from, Some(Pt(4.0, -1.5)));
         assert_eq!(part_for("j omega L"), "impedance");

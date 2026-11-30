@@ -2,7 +2,7 @@
 //! package, so the editor shows exactly what the notes will show.
 //!
 //! The render runs in editor mode: the renderer emits invisible markers (`<lecfig-grid>`
-//! at grid points (0, 0) and (1, 1), `<lecfig-node>` at block-diagram nodes) whose
+//! at grid points (0, 0) and (1, 1), `<lecfig-cell>` at block-diagram cells) whose
 //! positions in the laid-out page give the exact grid ↔ pixel mapping.
 
 use std::any::Any;
@@ -21,6 +21,8 @@ use typst_kit::files::{FileLoader, FileStore, FsRoot, SystemFiles};
 use typst_kit::fonts::{self, FontStore};
 use typst_kit::packages::SystemPackages;
 use typst_layout::PagedDocument;
+
+use lecfig_core::Pt;
 
 /// Page around the figure; matches the margin the editor assumes for panning.
 const MAIN: &str = r#"#import "@local/lecfig:0.1.0": render
@@ -122,11 +124,14 @@ impl FigWorld {
             [(_, a), (_, b)] => Some(GridTransform { origin: *a, unit: (b.0 - a.0, b.1 - a.1) }),
             _ => None,
         };
-        let nodes = positions("lecfig-node")
+        let cells = positions("lecfig-cell")
             .into_iter()
-            .filter_map(|(v, p)| match v {
-                Value::Str(s) => Some((s.to_string(), p)),
-                _ => None,
+            .filter_map(|(v, p)| {
+                let Value::Array(xy) = v else { return None };
+                match xy.as_slice() {
+                    [Value::Int(x), Value::Int(y)] => Some((Pt(*x as f64, *y as f64), p)),
+                    _ => None,
+                }
             })
             .collect();
         Ok(Rendered {
@@ -134,7 +139,7 @@ impl FigWorld {
             height: pixmap.height(),
             rgba: pixmap.data().to_vec(),
             transform,
-            nodes,
+            cells,
         })
     }
 }
@@ -160,7 +165,7 @@ pub struct GridTransform {
 }
 
 impl GridTransform {
-    pub fn to_grid(&self, px: f32, py: f32) -> (f64, f64) {
+    pub fn to_grid(self, px: f32, py: f32) -> (f64, f64) {
         (((px - self.origin.0) / self.unit.0) as f64, ((py - self.origin.1) / self.unit.1) as f64)
     }
 }
@@ -172,8 +177,8 @@ pub struct Rendered {
     pub rgba: Vec<u8>,
     /// Present for circuit and magnetic figures.
     pub transform: Option<GridTransform>,
-    /// Block-diagram node centres in pixels, by node id.
-    pub nodes: Vec<(String, (f32, f32))>,
+    /// Block diagrams: cell centres in pixels, by cell (column, row).
+    pub cells: Vec<(Pt, (f32, f32))>,
 }
 
 impl World for FigWorld {

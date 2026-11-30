@@ -193,7 +193,7 @@ pub fn pins(el: &Element) -> Vec<(String, Pt)> {
         .map(|(name, p)| {
             let p = if el.flip { Pt(p.0, -p.1) } else { p };
             let r = if name.is_empty() { el.id.clone() } else { format!("{}.{name}", el.id) };
-            (r, at.add(p.rot90(el.rot)))
+            (r, at + p.rot90(el.rot))
         })
         .collect()
 }

@@ -17,12 +17,6 @@ impl Pt {
     pub fn new(x: f64, y: f64) -> Self {
         Pt(x, y)
     }
-    pub fn add(self, o: Pt) -> Pt {
-        Pt(self.0 + o.0, self.1 + o.1)
-    }
-    pub fn sub(self, o: Pt) -> Pt {
-        Pt(self.0 - o.0, self.1 - o.1)
-    }
     pub fn scale(self, k: f64) -> Pt {
         Pt(self.0 * k, self.1 * k)
     }
@@ -37,6 +31,32 @@ impl Pt {
             270 => Pt(self.1, -self.0),
             _ => self,
         }
+    }
+}
+
+impl std::ops::Add for Pt {
+    type Output = Pt;
+    fn add(self, o: Pt) -> Pt {
+        Pt(self.0 + o.0, self.1 + o.1)
+    }
+}
+
+impl std::ops::Sub for Pt {
+    type Output = Pt;
+    fn sub(self, o: Pt) -> Pt {
+        Pt(self.0 - o.0, self.1 - o.1)
+    }
+}
+
+impl std::ops::AddAssign for Pt {
+    fn add_assign(&mut self, o: Pt) {
+        *self = *self + o;
+    }
+}
+
+impl std::ops::SubAssign for Pt {
+    fn sub_assign(&mut self, o: Pt) {
+        *self = *self - o;
     }
 }
 
@@ -479,12 +499,61 @@ impl Figure {
 
     /// Converts an older figure to the current schema without changing how it looks.
     fn upgraded(mut self) -> Figure {
-        match &mut self {
-            Figure::Block(b) if b.version < 2 => {
-                // Input/output labels were math; as markup the same math needs dollars.
-                for n in b.nodes.iter_mut().filter(|n| n.kind == "io" && !n.label.trim().is_empty()) {
-                    n.label = format!("${}$", n.label.trim());
+        use crate::labels::from_math;
+        let convert = |s: &mut String| *s = from_math(s);
+        let convert_deco = |d: &mut Option<Deco>| {
+            if let Some(Deco::Text(s) | Deco::Full { content: s, .. }) = d {
+                *s = from_math(s);
+            }
+        };
+        let convert_notes = |notes: &mut Vec<Annotation>| {
+            for a in notes {
+                match a {
+                    Annotation::Text { content, .. } | Annotation::Voltage { content, .. } | Annotation::Callout { content, .. } => {
+                        *content = from_math(content)
+                    }
                 }
+            }
+        };
+        match &mut self {
+            Figure::Circuit(c) if c.version < 3 => {
+                for e in &mut c.elements {
+                    convert(&mut e.label);
+                    convert_deco(&mut e.u);
+                    convert_deco(&mut e.i);
+                }
+                for w in &mut c.wires {
+                    convert_deco(&mut w.i);
+                }
+                convert_notes(&mut c.annotations);
+            }
+            Figure::Block(b) if b.version < 3 => {
+                for n in &mut b.nodes {
+                    // Generic blocks were markup from the start, inputs/outputs from version 2.
+                    let markup = n.kind == "box" || (n.kind == "io" && b.version >= 2);
+                    if !markup {
+                        convert(&mut n.label);
+                    }
+                }
+                for e in &mut b.edges {
+                    convert(&mut e.label);
+                }
+                convert_notes(&mut b.annotations);
+            }
+            Figure::Magnetic(m) if m.version < 3 => {
+                convert(&mut m.core.label);
+                for w in &mut m.windings {
+                    convert(&mut w.label);
+                    if let Some(p) = &mut w.port {
+                        for s in [&mut p.i, &mut p.u].into_iter().flatten() {
+                            convert(s);
+                        }
+                    }
+                }
+                for f in &mut m.fluxes {
+                    convert(&mut f.label);
+                }
+                convert_notes(&mut m.annotations);
             }
             _ => {}
         }

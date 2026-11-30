@@ -2,7 +2,7 @@
 // windings wrapped around its legs, flux paths inside it, ports and callouts.
 // zap has no core or winding symbols, so this file draws with cetz directly,
 // pinned to the cetz version zap 0.6.0 uses.
-#import "common.typ": callout, cetz, facing, lbl, palettes, vec
+#import "common.typ": callout, cetz, facing, labeler, palettes, vec
 
 // Coordinates are cetz units (1 = 1 cm), y up, the core centred on the origin.
 // A point on the core is (leg, pos, lane):
@@ -71,7 +71,7 @@
 
 // A flux is either a closed loop around the core (path "loop") at one lane,
 // or a straight arrow along one leg (path = the leg's name), e.g. a linkage Ψ.
-#let draw-flux(legs, f, col) = {
+#let draw-flux(legs, f, col, L) = {
   import cetz.draw: *
   let s = if f.at("dir", default: "cw") == "cw" { 1 } else { -1 }
   let stroke = (paint: col, thickness: 1.2pt)
@@ -92,7 +92,7 @@
     if "label" in f {
       let side = if f.at("label-side", default: "in") == "in" { -1 } else { 1 }
       let d = vec.scale(leg.n, side)
-      content(vec.add(leg-point(leg, 0.5, side), vec.scale(d, 0.4)), text(fill: col, lbl(f.label)), anchor: facing(vec.neg(d)))
+      content(vec.add(leg-point(leg, 0.5, side), vec.scale(d, 0.4)), text(fill: col, L(f.label)), anchor: facing(vec.neg(d)))
     }
   }
 }
@@ -157,7 +157,7 @@
 }
 
 // Current arrow on lead 1 and a curved voltage arrow between the terminals.
-#let draw-port(l, p, pal) = {
+#let draw-port(l, p, pal, L) = {
   import cetz.draw: *
   let col = pal.electric
   if "i" in p {
@@ -165,7 +165,7 @@
     let d = if p.at("i-dir", default: "in") == "in" { vec.neg(l.out) } else { l.out }
     mark(at, vec.add(at, d), symbol: ">", anchor: "center", fill: col, stroke: col, scale: 1.2)
     let away = vec.scale(l.leg.e, -l.dir)
-    content(vec.add(at, vec.scale(away, 0.12)), text(fill: col, lbl(p.i)), anchor: facing(vec.neg(away)))
+    content(vec.add(at, vec.scale(away, 0.12)), text(fill: col, L(p.i)), anchor: facing(vec.neg(away)))
   }
   if "u" in p {
     let (a, b) = if p.at("u-dir", default: "1-2") == "1-2" { (l.t1, l.t2) } else { (l.t2, l.t1) }
@@ -174,11 +174,11 @@
     let b2 = vec.add(vec.sub(b, vec.scale(along, 0.18)), vec.scale(l.out, 0.12))
     let bulge = vec.scale(l.out, 0.5)
     bezier(a2, b2, vec.add(a2, bulge), vec.add(b2, bulge), stroke: (paint: col, thickness: 0.8pt), mark: (end: ">", fill: col, scale: 1.2))
-    content(vec.add(vec.lerp(a, b, 0.5), vec.scale(l.out, 0.6)), text(fill: col, lbl(p.u)), anchor: facing(vec.neg(l.out)))
+    content(vec.add(vec.lerp(a, b, 0.5), vec.scale(l.out, 0.6)), text(fill: col, L(p.u)), anchor: facing(vec.neg(l.out)))
   }
 }
 
-#let draw-winding(legs, w, pal) = {
+#let draw-winding(legs, w, pal, L) = {
   import cetz.draw: *
   let l = winding-layout(legs, w)
   let leg = l.leg
@@ -200,9 +200,9 @@
     anchor("lead1", vec.lerp(l.t1, l.edge1, 0.5))
     anchor("lead2", vec.lerp(l.t2, l.edge2, 0.5))
     if "label" in w {
-      content(vec.add(vec.lerp(l.edge1, l.edge2, 0.5), vec.scale(l.out, 0.3)), lbl(w.label), anchor: facing(vec.neg(l.out)))
+      content(vec.add(vec.lerp(l.edge1, l.edge2, 0.5), vec.scale(l.out, 0.3)), L(w.label), anchor: facing(vec.neg(l.out)))
     }
-    if "port" in w { draw-port(l, w.port, pal) }
+    if "port" in w { draw-port(l, w.port, pal, L) }
   })
 }
 
@@ -215,28 +215,29 @@
   circle(leg-point(leg, s.pos, 0), radius: r, stroke: (paint: col, thickness: 0.6pt), name: s.id)
 }
 
-#let draw-callout(legs, fluxes, a, name, pal) = {
+#let draw-callout(legs, fluxes, a, name, pal, L) = {
   let col = pal.at(a.at("tone", default: "note"))
-  callout(resolve(legs, fluxes, a.to), a.rel, lbl(a.content), name, color: col, arrow: pal.note)
+  callout(resolve(legs, fluxes, a.to), a.rel, L(a.content), name, color: col, arrow: pal.note)
 }
 
 #let render-magnetic(data, editor: false) = {
+  let L = labeler(data)
   let pal = palettes.at(data.at("style", default: (:)).at("colors", default: "lecture"))
   let legs = core-legs(data.core)
   let fluxes = data.at("fluxes", default: ())
   cetz.canvas({
     import cetz.draw: *
     draw-core(legs, data.core, pal.core)
-    for f in fluxes { draw-flux(legs, f, pal.magnetic) }
-    for w in data.at("windings", default: ()) { draw-winding(legs, w, pal) }
+    for f in fluxes { draw-flux(legs, f, pal.magnetic, L) }
+    for w in data.at("windings", default: ()) { draw-winding(legs, w, pal, L) }
     for s in data.at("sections", default: ()) { draw-section(legs, s, pal.note) }
     for (i, a) in data.at("annotations", default: ()).enumerate() {
-      if a.type == "callout" { draw-callout(legs, fluxes, a, "lecfig-callout-" + str(i), pal) }
+      if a.type == "callout" { draw-callout(legs, fluxes, a, "lecfig-callout-" + str(i), pal, L) }
     }
     // Last, so it sits on top of the flux lines it usually overlaps.
     if "label" in data.core {
       let at = resolve(legs, fluxes, data.core.at("label-at", default: (leg: "top", pos: 0.3)))
-      content(at, lbl(data.core.label), frame: "rect", fill: white, stroke: none, padding: 0.03)
+      content(at, L(data.core.label), frame: "rect", fill: white, stroke: none, padding: 0.03)
     }
     if editor {
       content((0, 0), [#metadata((0, 0))<lecfig-grid>])

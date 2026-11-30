@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 
 use super::err;
 use crate::SCHEMA_VERSION;
+use crate::labels::math;
 use crate::model::*;
 use crate::parts;
 
@@ -186,7 +187,7 @@ impl Out {
                     id: format!("x{}", self.inputs),
                     kind: "terminal".into(),
                     at: Some(at),
-                    label: name.clone(),
+                    label: math(name),
                     ..Default::default()
                 });
                 at
@@ -228,7 +229,7 @@ pub fn generate(expr: &str, _o: &Map<String, Value>) -> Result<Figure, Error> {
     let mut o = Out { elements: vec![], wires: vec![], gates: 0, inputs: 0, next_row: 0 };
     let out = o.place(&tree);
     let end = Pt((level(&tree) as f64 + 0.6) * COL, out.1);
-    o.elements.push(Element { id: "y".into(), kind: "terminal".into(), at: Some(end), label: name, ..Default::default() });
+    o.elements.push(Element { id: "y".into(), kind: "terminal".into(), at: Some(end), label: math(&name), ..Default::default() });
     o.wires.push(Wire { points: vec![WirePt::At(out), WirePt::At(end)], ..Default::default() });
     Ok(Figure::Circuit(Circuit {
         version: SCHEMA_VERSION,

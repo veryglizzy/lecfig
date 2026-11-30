@@ -11,6 +11,7 @@
 use serde_json::{Map, Value};
 
 use super::{err, opt_str};
+use crate::labels::math;
 use crate::model::*;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -219,7 +220,7 @@ impl Out {
     fn place(&mut self, b: &B, col: f64, row: f64, mirror: bool) -> Placed {
         match b {
             B::Block(label) => {
-                let id = self.node("tf", Pt(col, row), label);
+                let id = self.node("tf", Pt(col, row), &math(label));
                 Placed { entry: id.clone(), exit: id, width: 1.0, depth: 0.0 }
             }
             B::Series(items) => {
@@ -293,10 +294,10 @@ impl Out {
 pub fn generate(expr: &str, o: &Map<String, Value>) -> Result<Figure, Error> {
     let tree = parse(expr)?;
     let mut out = Out { nodes: vec![], edges: vec![], n: 0 };
-    // Signal names are math; input/output labels are markup, hence the dollars.
-    let input = out.node("io", Pt(0.0, 0.0), &format!("${}$", opt_str(o, "input").unwrap_or("r")));
+    // Signal names are formulas.
+    let input = out.node("io", Pt(0.0, 0.0), &math(opt_str(o, "input").unwrap_or("r")));
     let p = out.place(&tree, 1.0, 0.0, false);
-    let output = out.node("io", Pt(1.0 + p.width, 0.0), &format!("${}$", opt_str(o, "output").unwrap_or("y")));
+    let output = out.node("io", Pt(1.0 + p.width, 0.0), &math(opt_str(o, "output").unwrap_or("y")));
     out.edge(&input, &p.entry, "", vec![]);
     out.edge(&p.exit, &output, "", vec![]);
     Ok(Figure::Block(Block { nodes: out.nodes, edges: out.edges, ..Default::default() }))
@@ -327,8 +328,8 @@ mod tests {
     fn standard_loop_layout() {
         let Figure::Block(b) = generate("feedback(C G, H)", &Map::new()).unwrap() else { panic!() };
         let labels: Vec<_> = b.nodes.iter().map(|n| (n.kind.as_str(), n.label.as_str())).collect();
-        assert!(labels.contains(&("tf", "H")));
-        let h = b.nodes.iter().find(|n| n.label == "H").unwrap();
+        assert!(labels.contains(&("tf", "$H$")));
+        let h = b.nodes.iter().find(|n| n.label == "$H$").unwrap();
         assert_eq!(h.at.1, 1.0, "feedback below the forward path");
         assert!(b.edges.iter().any(|e| e.sign == "-"));
         assert!(b.edges.iter().any(|e| e.sign == "+"));

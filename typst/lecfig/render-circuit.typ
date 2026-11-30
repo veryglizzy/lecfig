@@ -1,6 +1,6 @@
 // Renders circuit figures (kind "circuit") with zap. The ONLY file that calls zap.
 #import "@preview/zap:0.6.0"
-#import "common.typ": breaks, callout, cetz, current-arrow, lbl, vec, voltage-arrow
+#import "common.typ": breaks, callout, cetz, current-arrow, labeler, vec, voltage-arrow
 
 // Parts drawn between two points (pins "in" and "out").
 #let two-terminal = (
@@ -52,9 +52,9 @@
 #let gates = ("land", "lor", "lxor", "lnand", "lnor", "lxnor")
 
 // A u/i decoration: Typst math, or (content, invert, anchor).
-#let deco(d) = {
-  if type(d) == str { return lbl(d) }
-  let out = (content: lbl(d.content))
+#let deco(d, L) = {
+  if type(d) == str { return L(d) }
+  let out = (content: L(d.content))
   if d.at("invert", default: false) { out.invert = true }
   if "anchor" in d { out.anchor = d.anchor }
   out
@@ -76,7 +76,7 @@
 }
 
 // A labeled box with pins on its left (in1 …) and right (out1 …) sides.
-#let draw-block(e) = {
+#let draw-block(e, L, markup) = {
   import cetz.draw: *
   let (w, h) = e.at("size", default: (3, 4))
   let (nin, nout) = (e.at("inputs", default: 2), e.at("outputs", default: 2))
@@ -87,7 +87,9 @@
     let (a, b) = (place((-w / 2, -h / 2)), place((w / 2, h / 2)))
     rect(a, b, stroke: 0.8pt)
     if e.at("label", default: "") != "" {
-      content(at, math.equation(block: true, eval(breaks(e.label), mode: "math")))
+      // Several lines are centred, as on a block in a drawing.
+      let body = if markup { align(center, L(e.label)) } else { math.equation(block: true, eval(breaks(e.label), mode: "math")) }
+      content(at, body)
     }
     for (k, y) in side-pins(nin, h).enumerate() { anchor("in" + str(k + 1), place((-w / 2, y))) }
     for (k, y) in side-pins(nout, h).enumerate() { anchor("out" + str(k + 1), place((w / 2, y))) }
@@ -96,7 +98,7 @@
 
 // Two coils facing each other, with an iron core (two lines) unless core: false.
 // Pins p1/p2 (primary, left) and s1/s2 (secondary, right) sit on the grid.
-#let draw-transformer(e) = {
+#let draw-transformer(e, L) = {
   import cetz.draw: *
   let stroke = 0.6pt
   group(name: e.id, {
@@ -126,25 +128,25 @@
     anchor("p2", (-1, -1))
     anchor("s1", (1, 1))
     anchor("s2", (1, -1))
-    if e.at("label", default: "") != "" { content((0, 1.25), lbl(e.label), anchor: "south") }
+    if e.at("label", default: "") != "" { content((0, 1.25), L(e.label), anchor: "south") }
   })
 }
 
-#let draw-element(e) = {
+#let draw-element(e, L, markup) = {
   let kind = e.type
   let args = (:)
-  if e.at("label", default: "") != "" { args.label = lbl(e.label) }
-  if "u" in e { args.u = deco(e.u) }
-  if "i" in e { args.i = deco(e.i) }
+  if e.at("label", default: "") != "" { args.label = L(e.label) }
+  if "u" in e { args.u = deco(e.u, L) }
+  if "i" in e { args.i = deco(e.i, L) }
   if kind in two-terminal {
     if kind == "impedance" { args.variant = "iec" }
     (two-terminal.at(kind))(e.id, e.from, e.to, ..args)
   } else if kind == "node" {
     zap.node(e.id, e.at("at"), fill: not e.at("open", default: false), label: args.at("label", default: none))
   } else if kind == "block" {
-    draw-block(e)
+    draw-block(e, L, markup)
   } else if kind == "transformer" {
-    draw-transformer(e)
+    draw-transformer(e, L)
   } else if kind == "terminal" {
     zap.node(e.id, e.at("at"), fill: false, label: args.at("label", default: none))
   } else if kind in point-parts {
@@ -162,6 +164,8 @@
 }
 
 #let render-circuit(data, editor: false) = {
+  let L = labeler(data)
+  let markup = data.at("version", default: 1) >= 3
   let elements = data.at("elements", default: ())
   // Single-point parts are referenced by their bare id; zap knows them by position.
   let points = (:)
@@ -174,7 +178,7 @@
 
   zap.circuit({
     import cetz.draw: *
-    for e in elements { draw-element(e) }
+    for e in elements { draw-element(e, L, markup) }
     for w in data.at("wires", default: ()) {
       let pts = w.points.map(resolve)
       zap.wire(..pts)
@@ -183,21 +187,21 @@
           let (_, ..ps) = cetz.coordinate.resolve(ctx, ..pts)
           let d = w.i
           let (body, inv) = if type(d) == str { (d, false) } else { (d.content, d.at("invert", default: false)) }
-          current-arrow(ps.map(p => (p.at(0), p.at(1))), lbl(body), invert: inv)
+          current-arrow(ps.map(p => (p.at(0), p.at(1))), L(body), invert: inv)
         })
       }
     }
     for (n, a) in data.at("annotations", default: ()).enumerate() {
       if a.type == "text" {
-        content(a.at("at"), lbl(a.content))
+        content(a.at("at"), L(a.content))
       } else if a.type == "callout" {
-        callout(resolve(a.to), a.rel, lbl(a.content), "lecfig-callout-" + str(n))
+        callout(resolve(a.to), a.rel, L(a.content), "lecfig-callout-" + str(n))
       } else if a.type == "voltage" {
         get-ctx(ctx => {
           let (_, p, q) = cetz.coordinate.resolve(ctx, resolve(a.from), resolve(a.to))
           let (p, q) = ((p.at(0), p.at(1)), (q.at(0), q.at(1)))
           if a.at("invert", default: false) { (p, q) = (q, p) }
-          voltage-arrow(p, q, lbl(a.content), bend: a.at("bend", default: 0.5))
+          voltage-arrow(p, q, L(a.content), bend: a.at("bend", default: 0.5))
         })
       }
     }

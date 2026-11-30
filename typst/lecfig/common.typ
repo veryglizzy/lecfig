@@ -9,12 +9,13 @@
   mono: (core: black, electric: black, magnetic: black, note: black),
 )
 
-// Labels are stored as Typst math source. Empty strings render as nothing.
-// A new line typed in the editor (Shift+Enter) is a line break in the figure.
+// Labels are Typst markup: text as typed, math between dollars (schema 3). Files of
+// older schemas wrote most labels as Typst math; `labeler` picks the right reading.
+// A new line typed in the editor (Shift+Enter) is a line break; empty labels are none.
 #let breaks(s) = s.replace("\n", " \\ ")
 #let lbl(s) = if s == none or s == "" { none } else { eval(breaks(s), mode: "math") }
-// Markup labels (generic blocks, inputs/outputs): text, math between dollars.
-#let txt(s) = if s == none or s == "" { [] } else { eval(breaks(s), mode: "markup") }
+#let txt(s) = if s == none or s == "" { none } else { eval(breaks(s), mode: "markup") }
+#let labeler(data) = if data.at("version", default: 1) >= 3 { txt } else { lbl }
 
 // The compass anchor of a label that faces direction `d`.
 #let facing(d) = {

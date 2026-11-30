@@ -10,6 +10,7 @@
 use serde_json::{Map, Value};
 
 use super::{err, opt_str};
+use crate::labels::math;
 use crate::model::*;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -230,14 +231,14 @@ pub fn generate(expr: &str, o: &Map<String, Value>) -> Result<Figure, Error> {
     feedback.sort_by_key(|t| t.order);
     let inputs: Vec<&Term> = p.terms.iter().filter(|t| t.signal != p.out).collect();
     let gain_label = |c: &str| -> Option<String> {
-        match (normalize_gains && an != "1", c) {
-            (false, "1") => None,
-            (false, c) => Some(c.to_string()),
-            (true, "1") => Some(format!("1/{}", group(&an))),
-            (true, c) => Some(format!("{}/{}", group(c), group(&an))),
-        }
+        let formula = match (normalize_gains && an != "1", c) {
+            (false, "1") => return None,
+            (false, c) => c.to_string(),
+            (true, "1") => format!("1/{}", group(&an)),
+            (true, c) => format!("{}/{}", group(c), group(&an)),
+        };
+        Some(math(&formula))
     };
-
     let mut b = Block { style: BlockStyle { blocks: blocks.into() }, ..Default::default() };
     let add = |b: &mut Block, id: String, kind: &str, at: (f64, f64), label: String| {
         b.nodes.push(BNode { id: id.clone(), kind: kind.into(), at: Pt(at.0, at.1), label, extra: Map::new() });
@@ -253,7 +254,7 @@ pub fn generate(expr: &str, o: &Map<String, Value>) -> Result<Figure, Error> {
     let mut col = 0.0;
     let mut first_sign = "+";
     if let Some(i0) = inputs.first() {
-        main.push(add(&mut b, "in1".into(), "io", (col, 0.0), format!("${}$", i0.signal)));
+        main.push(add(&mut b, "in1".into(), "io", (col, 0.0), math(&i0.signal)));
         col += 1.0;
         if let Some(g) = gain_label(&i0.coef) {
             main.push(add(&mut b, "kin1".into(), "gain", (col, 0.0), g));
@@ -266,13 +267,13 @@ pub fn generate(expr: &str, o: &Map<String, Value>) -> Result<Figure, Error> {
         let io = format!("in{}", j + 1);
         match gain_label(&inp.coef) {
             Some(g) => {
-                add(&mut b, io.clone(), "io", (col, -2.0), format!("${}$", inp.signal));
+                add(&mut b, io.clone(), "io", (col, -2.0), math(&inp.signal));
                 let k = add(&mut b, format!("kin{}", j + 1), "gain", (col, -1.0), g);
                 edge(&mut b, &io, &k, String::new(), "", vec![]);
                 edge(&mut b, &k, &s, String::new(), sign_str(rho(inp)), vec![]);
             }
             None => {
-                add(&mut b, io.clone(), "io", (col, -1.0), format!("${}$", inp.signal));
+                add(&mut b, io.clone(), "io", (col, -1.0), math(&inp.signal));
                 edge(&mut b, &io, &s, String::new(), sign_str(rho(inp)), vec![]);
             }
         }
@@ -287,20 +288,20 @@ pub fn generate(expr: &str, o: &Map<String, Value>) -> Result<Figure, Error> {
         col += 1.0;
     }
     if !normalize_gains && an != "1" {
-        main.push(add(&mut b, "kn".into(), "gain", (col, 0.0), format!("1/{}", group(&an))));
+        main.push(add(&mut b, "kn".into(), "gain", (col, 0.0), math(&format!("1/{}", group(&an)))));
         col += 1.0;
     }
     // The edge leaving the sums / normalising gain carries y^(n).
     let top_index = main.len();
     let mut taps = std::collections::HashMap::new();
     let mut labels = std::collections::HashMap::new();
-    labels.insert(top_index, deriv(&p.out, n, p.dots));
+    labels.insert(top_index, math(&deriv(&p.out, n, p.dots)));
     for m in 1..=n {
         let k = n - m; // this integrator outputs y^(k)
         main.push(add(&mut b, format!("i{m}"), "integrator", (col, 0.0), String::new()));
         col += 1.0;
         if k > 0 {
-            labels.insert(main.len(), deriv(&p.out, k, p.dots));
+            labels.insert(main.len(), math(&deriv(&p.out, k, p.dots)));
         }
         if feedback.iter().any(|t| t.order == k) {
             let br = add(&mut b, format!("b{k}"), "branch", (col, 0.0), String::new());
@@ -309,7 +310,7 @@ pub fn generate(expr: &str, o: &Map<String, Value>) -> Result<Figure, Error> {
             col += 1.0;
         }
     }
-    main.push(add(&mut b, "out".into(), "io", (col, 0.0), format!("${}$", p.out)));
+    main.push(add(&mut b, "out".into(), "io", (col, 0.0), math(&p.out)));
 
     // Chain the main line; edges into sums carry their sign.
     let fb_count = fb_sums.len();
@@ -390,9 +391,9 @@ mod tests {
     fn mass_spring_damper() {
         let b = block("m y'' + d y' + c y = F");
         assert_eq!(label(&b, "in1"), "$F$");
-        assert_eq!(label(&b, "kn"), "1/m");
-        assert_eq!(label(&b, "k1"), "d");
-        assert_eq!(label(&b, "k0"), "c");
+        assert_eq!(label(&b, "kn"), "$1/m$");
+        assert_eq!(label(&b, "k1"), "$d$");
+        assert_eq!(label(&b, "k0"), "$c$");
         let signs: Vec<_> = b.edges.iter().filter(|e| !e.sign.is_empty()).map(|e| (e.to.as_str(), e.sign.as_str())).collect();
         assert!(signs.contains(&("s0", "+")));
         assert!(signs.contains(&("s0", "-")));
@@ -403,9 +404,9 @@ mod tests {
     #[test]
     fn dots_and_symbolic_coefficients() {
         let b = block("dot.double(x) + 2 D omega_0 dot(x) + omega_0^2 x = omega_0^2 u");
-        assert_eq!(label(&b, "k1"), "2 D omega_0");
-        assert_eq!(label(&b, "kin1"), "omega_0^2");
-        assert!(b.edges.iter().any(|e| e.label == "dot.double(x)"));
+        assert_eq!(label(&b, "k1"), "$2 D omega_0$");
+        assert_eq!(label(&b, "kin1"), "$omega_0^2$");
+        assert!(b.edges.iter().any(|e| e.label == "$dot.double(x)$"));
         assert!(!b.nodes.iter().any(|n| n.id == "kn"), "leading coefficient 1 needs no gain");
     }
 
@@ -428,8 +429,8 @@ mod tests {
         let mut o = Map::new();
         o.insert("normalize".into(), "gains".into());
         let Figure::Block(b) = generate("m y'' + d y' + c y = F", &o).unwrap() else { panic!() };
-        assert_eq!(label(&b, "k1"), "d/m");
-        assert_eq!(label(&b, "kin1"), "1/m");
+        assert_eq!(label(&b, "k1"), "$d/m$");
+        assert_eq!(label(&b, "kin1"), "$1/m$");
     }
 
     #[test]

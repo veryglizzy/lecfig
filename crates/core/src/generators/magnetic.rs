@@ -7,6 +7,7 @@
 use serde_json::{Map, Value};
 
 use super::{err, opt_bool, opt_str, subscript, with_sub};
+use crate::labels::math;
 use crate::SCHEMA_VERSION;
 use crate::model::*;
 
@@ -40,7 +41,8 @@ fn cpt(leg: &str, pos: f64, lane: Option<f64>, flux: Option<&str>) -> CorePt {
 }
 
 fn callout(to: Target, rel: (f64, f64), content: impl Into<String>, tone: Option<&str>) -> Annotation {
-    Annotation::Callout { to, rel: Pt(rel.0, rel.1), content: content.into(), tone: tone.map(Into::into) }
+    // Every note the generator writes is a formula.
+    Annotation::Callout { to, rel: Pt(rel.0, rel.1), content: math(&content.into()), tone: tone.map(Into::into) }
 }
 
 pub fn generate(expr: &str, o: &Map<String, Value>) -> Result<Figure, Error> {
@@ -83,12 +85,12 @@ pub fn generate(expr: &str, o: &Map<String, Value>) -> Result<Figure, Error> {
             leg: legs[k].into(),
             sense: if s.cw { "cw" } else { "ccw" }.into(),
             turns: if two { 3 } else { 4 },
-            label: s.label.clone(),
+            label: math(&s.label),
             span: None,
             port: Some(Port {
-                i: Some(with_sub("i", sub(k))),
+                i: Some(math(&with_sub("i", sub(k)))),
                 i_dir: out.then(|| "out".into()),
-                u: Some(with_sub("u", sub(k))),
+                u: Some(math(&with_sub("u", sub(k)))),
                 u_dir: None,
             }),
             extra: Map::new(),
@@ -139,7 +141,7 @@ pub fn generate(expr: &str, o: &Map<String, Value>) -> Result<Figure, Error> {
                     lane: 0.1,
                     dir: dir(specs[k].cw),
                     span: Some(Pt(0.15, 0.9)),
-                    label: with_sub("Psi", sub(k)),
+                    label: math(&with_sub("Psi", sub(k))),
                     ..Default::default()
                 });
             }
@@ -175,9 +177,9 @@ pub fn generate(expr: &str, o: &Map<String, Value>) -> Result<Figure, Error> {
     }
 
     let mut core = if two {
-        Core { shape: "ring".into(), size: Pt(6.0, 3.7), leg: 0.9, yoke: 0.6, label: "mu".into(), label_at: None, gaps: vec![] }
+        Core { shape: "ring".into(), size: Pt(6.0, 3.7), leg: 0.9, yoke: 0.6, label: math("mu"), label_at: None, gaps: vec![] }
     } else {
-        Core { shape: "ring".into(), size: Pt(5.0, 3.4), leg: 0.8, yoke: 0.8, label: "mu".into(), label_at: None, gaps: vec![] }
+        Core { shape: "ring".into(), size: Pt(5.0, 3.4), leg: 0.8, yoke: 0.8, label: math("mu"), label_at: None, gaps: vec![] }
     };
     if let Some(g) = gap {
         let (leg, rel) = if two { ("top", (0.6, 0.8)) } else { ("right", (0.8, 0.6)) };
@@ -223,9 +225,9 @@ mod tests {
                 _ => "",
             })
             .collect();
-        assert!(labels.contains(&"Phi_(21) = Phi_(11)"));
-        assert!(labels.contains(&"Phi_h = Phi_(21) - Phi_(12)"));
-        assert!(labels.contains(&"R_2 = 0"));
+        assert!(labels.contains(&"$Phi_(21) = Phi_(11)$"));
+        assert!(labels.contains(&"$Phi_h = Phi_(21) - Phi_(12)$"));
+        assert!(labels.contains(&"$R_2 = 0$"));
     }
 
     #[test]
@@ -238,7 +240,7 @@ mod tests {
     fn single_coil_with_gap() {
         let m = make("N", serde_json::json!({"gap": "delta"}));
         assert_eq!(m.windings.len(), 1);
-        assert_eq!(m.windings[0].port.as_ref().unwrap().u.as_deref(), Some("u"));
+        assert_eq!(m.windings[0].port.as_ref().unwrap().u.as_deref(), Some("$u$"));
         assert_eq!(m.core.gaps[0].leg, "right");
     }
 
