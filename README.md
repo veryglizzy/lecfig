@@ -18,6 +18,6 @@ In the notes, generators work without the editor:
 #magnetic("N_1 : N_2", fluxes: "split", ideal: true)
 ```
 
-Helix setup and key bindings: `docs/helix.md`. Plan and status: `docs/plan.md`.
+User manual: [docs/manual.md](docs/manual.md). Helix setup and key bindings: [docs/helix.md](docs/helix.md). Plan and status: [docs/plan.md](docs/plan.md).
 
 License: MIT (see `LICENSE`).
