@@ -592,8 +592,12 @@ impl Doc for Circuit {
 
     fn flip_help(&self, items: &[ItemRef]) -> Option<String> {
         let parts: Vec<&Element> = items.iter().filter_map(|it| if let ItemRef::Part(i) = it { self.elements.get(*i) } else { None }).collect();
+        let arrows =
+            items.iter().filter(|it| matches!(it, ItemRef::Note(i) if matches!(self.annotations.get(*i), Some(Annotation::Voltage { .. })))).count();
         match parts.as_slice() {
+            [] if arrows > 0 => Some("reverse the arrow".into()),
             [] => None,
+            _ if arrows > 0 => Some("mirror / reverse each".into()),
             [e] if is_two_terminal(e) => Some("reverse its direction".into()),
             [e] if e.kind == "opamp" => Some("swap + and −".into()),
             [e] if e.kind == "node" && open_dot(e) => Some("make it a filled junction dot".into()),
@@ -605,6 +609,11 @@ impl Doc for Circuit {
 
     fn flip(&mut self, items: &[ItemRef]) {
         for it in items {
+            if let ItemRef::Note(i) = *it
+                && let Some(Annotation::Voltage { invert, .. }) = self.annotations.get_mut(i)
+            {
+                *invert = !*invert;
+            }
             let ItemRef::Part(i) = *it else { continue };
             let e = &mut self.elements[i];
             if let (Some(a), Some(b)) = (e.from, e.to) {
@@ -896,11 +905,14 @@ pub enum Note {
 
 pub fn annotate(app: &mut App, note: Note) {
     let item = app.targets().into_iter().next();
+    // On a node (a pin) with nothing selected, a voltage arrow goes from there to a
+    // second point, also where the node is the end of a part.
+    let from_node = note == Note::Voltage && app.sel.is_empty() && pin_near(circuit(app), app.cursor, 0.36).is_some();
     match note {
         Note::Voltage | Note::Current => {
             let field = if note == Note::Voltage { Field::Voltage } else { Field::Current };
             match item {
-                Some(ItemRef::Part(i)) if is_two_terminal(&circuit(app).elements[i]) => {
+                Some(ItemRef::Part(i)) if is_two_terminal(&circuit(app).elements[i]) && !from_node => {
                     let e = &circuit(app).elements[i];
                     if (if note == Note::Voltage { &e.u } else { &e.i }).is_none() {
                         let default = deco_default(&e.label, if note == Note::Voltage { "U" } else { "I" });

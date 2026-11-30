@@ -198,6 +198,29 @@ fn arrows_get_formula_defaults_and_empty_removes_them() {
 }
 
 #[test]
+fn voltage_between_two_nodes() {
+    // R1 and R2 in series, upwards; the voltage across both, from node to node.
+    let mut a = app(Figure::Circuit(Circuit::default()));
+    keys(&mut a, " rr<Enter> r<Enter><Esc>");
+    assert_eq!(a.cursor, Pt(0.0, 4.0));
+    keys(&mut a, "aujjjj<Enter>");
+    type_text(&mut a, "$U_(1 2)$");
+    keys(&mut a, "<Enter>");
+    let c = circuit(&a);
+    assert!(c.elements.iter().all(|e| e.u.is_none()), "not a part's own voltage");
+    let Annotation::Voltage { from, to, content, invert, .. } = &c.annotations[0] else { panic!("a voltage arrow") };
+    assert_eq!((from, to), (&Target::Anchor("r2.out".into()), &Target::Anchor("r1.in".into())));
+    assert_eq!((content.as_str(), *invert), ("$U_(1 2)$", false));
+    // F turns it around; on the part itself, a u gives the part's own voltage.
+    a.sel = vec![ItemRef::Note(0)];
+    keys(&mut a, "F<Esc>");
+    assert!(matches!(circuit(&a).annotations[0], Annotation::Voltage { invert: true, .. }));
+    a.cursor = Pt(0.0, 1.0);
+    keys(&mut a, "au<Enter>");
+    assert_eq!(circuit(&a).elements[0].u, Some(Deco::Text("$U_1$".into())));
+}
+
+#[test]
 fn typing_shows_live_and_is_one_undo_step() {
     let mut a = app(Figure::Circuit(Circuit::default()));
     keys(&mut a, " r<Enter>c");

@@ -184,7 +184,7 @@ static MAGNETIC: &[Entry] = &[
     m('P', "presets …", Menu::Presets),
 ];
 static ANNOTATE: &[Entry] = &[
-    e('u', "voltage arrow (part, or between two points)", Action::Note(Note::Voltage)),
+    e('u', "voltage: of the part, or from the node here to a second point", Action::Note(Note::Voltage)),
     e('i', "current arrow (part or wire)", Action::Note(Note::Current)),
     e('n', "junction dot at the cursor", Action::Put("node")),
     e('t', "terminal at the cursor", Action::Put("terminal")),

@@ -139,6 +139,18 @@
   if "u" in e { args.u = deco(e.u, L) }
   if "i" in e { args.i = deco(e.i, L) }
   if kind in two-terminal {
+    // zap puts the label on the same side as the voltage arrow; it goes opposite.
+    let u-south = type(e.at("u", default: none)) == dictionary and "south" in e.u.at("anchor", default: "")
+    if "label" in args and "u" in args and not u-south { args.label = (content: args.label, anchor: "south") }
+    if "i" in args {
+      let i = if type(args.i) == dictionary { args.i } else { (content: args.i) }
+      // zap puts the arrow a fixed 9pt past the symbol; on short leads that is past the
+      // pin, and the arrow turns round. Halfway along the lead it stays on it.
+      if "distance" not in i { i.distance = 50% }
+      // Its text would meet the voltage arrow's head; it goes to the other side.
+      if "u" in args and not u-south and "anchor" not in i { i.anchor = "south-east" }
+      args.i = i
+    }
     if kind == "impedance" { args.variant = "iec" }
     (two-terminal.at(kind))(e.id, e.from, e.to, ..args)
   } else if kind == "node" {
