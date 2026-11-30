@@ -212,9 +212,14 @@ pub enum Annotation {
         content: String,
         #[serde(default, skip_serializing_if = "is_default")]
         invert: bool,
-        /// Bulge of the arrow to the left of from→to, in grid units (negative = right).
+        /// Bulge as a fraction of the arrow's length, away from the middle of the
+        /// figure (negative: towards it); default 0.1.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         bend: Option<f64>,
+        /// How far the whole arrow sits out from the line through its two points, in
+        /// grid units, on the side it bulges to (negative: the other side); default 0.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        offset: Option<f64>,
     },
     /// Text placed `rel` away from its target, with an arrow to the target.
     Callout {

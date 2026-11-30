@@ -78,7 +78,7 @@ fn bbox(c: &Circuit, item: ItemRef) -> Option<(Pt, Pt)> {
         ItemRef::Wire(i) => grow(&wire_points(c, c.wires.get(i)?), 0.12),
         ItemRef::Note(i) => match c.annotations.get(i)? {
             Annotation::Text { at, .. } => grow(&[*at], 0.3),
-            Annotation::Voltage { from, to, .. } => grow(&[target_point(c, from)?, target_point(c, to)?], 0.25),
+            Annotation::Voltage { .. } => grow(&voltage_arc(c, i)?, 0.2),
             Annotation::Callout { to, rel, .. } => {
                 let p = target_point(c, to)?;
                 grow(&[p, p + *rel], 0.2)
@@ -252,7 +252,7 @@ fn move_items(c: &mut Circuit, items: &[ItemRef], d: Pt) {
         match a {
             Annotation::Text { at, .. } => *at += d,
             Annotation::Callout { rel, .. } => *rel += d,
-            Annotation::Voltage { bend, .. } => *bend = Some(bent(*bend, d)),
+            Annotation::Voltage { bend, offset, .. } => reshape(bend, offset, d),
         }
     }
     simplify_wires(c);
@@ -262,11 +262,57 @@ fn move_items(c: &mut Circuit, items: &[ItemRef], d: Pt) {
 /// the same default as `voltage-arrow` in typst/lecfig/common.typ.
 const VOLTAGE_BEND: f64 = 0.1;
 
-/// A voltage arrow's bulge after moving it by `d`: up or right bends it further out,
-/// down or left back in; a whole grid step changes it by 0.05.
-fn bent(bend: Option<f64>, d: Pt) -> f64 {
-    let b = bend.unwrap_or(VOLTAGE_BEND) + 0.05 * (d.0 + d.1);
-    (b * 1000.0).round() / 1000.0
+/// Moving a voltage arrow by `d` reshapes it: up / down bulges it more / less (0.05 per
+/// grid step), right / left moves it further out / back in (0.25 per grid step).
+fn reshape(bend: &mut Option<f64>, offset: &mut Option<f64>, d: Pt) {
+    let round = |x: f64| (x * 1000.0).round() / 1000.0;
+    if d.1 != 0.0 {
+        *bend = Some(round(bend.unwrap_or(VOLTAGE_BEND) + 0.05 * d.1));
+    }
+    if d.0 != 0.0 {
+        *offset = Some(round(offset.unwrap_or(0.0) + 0.25 * d.0));
+    }
+}
+
+/// Middle of the parts' extent; free voltage arrows bulge away from it. Mirrors
+/// `middle` in typst/lecfig/render-circuit.typ.
+fn parts_middle(c: &Circuit) -> Option<Pt> {
+    let pts: Vec<Pt> = c.elements.iter().flat_map(|e| [e.from, e.to, e.at]).flatten().collect();
+    grow(&pts, 0.0).map(|(lo, hi)| (lo + hi).scale(0.5))
+}
+
+/// The arc of free voltage arrow `i` as a polyline, for outlines and clicks. Mirrors
+/// `voltage-arrow` in typst/lecfig/common.typ.
+fn voltage_arc(c: &Circuit, i: usize) -> Option<Vec<Pt>> {
+    let Annotation::Voltage { from, to, bend, offset, .. } = c.annotations.get(i)? else { return None };
+    let (a, b) = (target_point(c, from)?, target_point(c, to)?);
+    let d = a.dist(b);
+    if d < EPS {
+        return Some(vec![a]);
+    }
+    let along = (b - a).scale(1.0 / d);
+    let left = Pt(-along.1, along.0);
+    let mid = (a + b).scale(0.5);
+    let side = match parts_middle(c) {
+        Some(m) if (mid.0 - m.0) * left.0 + (mid.1 - m.1) * left.1 < 0.0 => left.scale(-1.0),
+        _ => left,
+    };
+    let gap = (0.2 * d).min(0.45);
+    let sag = bend.unwrap_or(VOLTAGE_BEND) * (d - 2.0 * gap);
+    let out = side.scale(offset.unwrap_or(0.0));
+    let (p, q) = (a + along.scale(gap) + out, b - along.scale(gap) + out);
+    let apex = mid + side.scale(sag) + out;
+    // A quadratic curve through p, apex and q: close enough to the circular arc.
+    let ctrl = apex.scale(2.0) - (p + q).scale(0.5);
+    let point = |t: f64| p.scale((1.0 - t) * (1.0 - t)) + ctrl.scale(2.0 * t * (1.0 - t)) + q.scale(t * t);
+    Some((0..=12).map(|k| point(k as f64 / 12.0)).collect())
+}
+
+fn path_dist(p: Pt, pts: &[Pt]) -> f64 {
+    match pts {
+        [only] => p.dist(*only),
+        _ => pts.windows(2).map(|s| seg_dist(p, s[0], s[1])).fold(f64::MAX, f64::min),
+    }
 }
 
 /// Drops repeated points, merges straight runs, removes wires of a single point.
@@ -392,8 +438,11 @@ impl Doc for Circuit {
             }
         }
         let notes: Vec<(f64, ItemRef)> = (0..self.annotations.len())
-            .filter(|&i| bbox(self, ItemRef::Note(i)).is_some_and(|b| inside(p, b)))
-            .map(|i| (0.0, ItemRef::Note(i)))
+            .filter_map(|i| match voltage_arc(self, i) {
+                // A voltage arrow is hit on its arc, wherever it was moved to.
+                Some(arc) => Some(path_dist(p, &arc)).filter(|d| *d < 0.3).map(|d| (d, ItemRef::Note(i))),
+                None => bbox(self, ItemRef::Note(i)).filter(|b| inside(p, *b)).map(|_| (0.0, ItemRef::Note(i))),
+            })
             .collect();
         let mut out = vec![];
         for mut group in [parts, wires, notes] {
@@ -457,6 +506,7 @@ impl Doc for Circuit {
     fn outline(&self, item: ItemRef) -> Option<Outline> {
         match item {
             ItemRef::Wire(i) => Some(Outline::Path(wire_points(self, self.wires.get(i)?))),
+            ItemRef::Note(i) if voltage_arc(self, i).is_some() => voltage_arc(self, i).map(Outline::Path),
             _ => bbox(self, item).map(|(lo, hi)| Outline::Box(lo, hi)),
         }
     }
@@ -468,7 +518,7 @@ impl Doc for Circuit {
                 match self.annotations.get(*i)? {
                     Annotation::Text { .. } => "move the text",
                     Annotation::Callout { .. } => "move the callout's text (the arrow follows)",
-                    Annotation::Voltage { .. } => "bend the arrow (k / l: further out, j / h: back in)",
+                    Annotation::Voltage { .. } => "k / j: more / less bulge · l / h: further from / closer to the two points",
                 }
                 .into(),
             ),
@@ -900,7 +950,7 @@ fn voltage_enter(app: &mut App) {
     app.checkpoint();
     let c = circuit_mut(app);
     let (from, to) = (target(from, c), target(to, c));
-    c.annotations.push(Annotation::Voltage { from, to, content: labels::math("U"), invert: false, bend: None });
+    c.annotations.push(Annotation::Voltage { from, to, content: labels::math("U"), invert: false, bend: None, offset: None });
     let i = c.annotations.len() - 1;
     app.start_insert(InsertTarget::Text(TextRef::label(ItemRef::Note(i))));
 }
@@ -1161,20 +1211,31 @@ mod tests {
     }
 
     #[test]
-    fn voltage_arrows_bend_in_small_steps() {
+    fn voltage_arrows_bulge_and_move_out_separately() {
         let mut c = sample();
+        // From (0, 0) up to (0, 3), left of the parts: it bulges to the left (-x).
         c.annotations.push(Annotation::Voltage {
             from: Target::At(Pt(0.0, 0.0)),
             to: Target::At(Pt(0.0, 3.0)),
             content: "$U$".into(),
             invert: false,
             bend: None,
+            offset: None,
         });
+        let shape = |c: &Circuit| match &c.annotations[0] {
+            Annotation::Voltage { bend, offset, .. } => (*bend, *offset),
+            _ => unreachable!(),
+        };
         c.move_by(&[ItemRef::Note(0)], Pt(0.0, 1.0));
-        c.move_by(&[ItemRef::Note(0)], Pt(1.0, 0.0));
-        assert!(matches!(c.annotations[0], Annotation::Voltage { bend: Some(b), .. } if (b - 0.2).abs() < 1e-9));
+        assert_eq!(shape(&c), (Some(0.15), None), "up: more bulge, nothing else");
+        c.move_by(&[ItemRef::Note(0)], Pt(2.0, 0.0));
+        assert_eq!(shape(&c), (Some(0.15), Some(0.5)), "right: further out");
+        // It is found on its arc, out at the left, and no longer on the line between.
+        assert!(c.items_at(Pt(-0.8, 1.5)).contains(&ItemRef::Note(0)));
+        assert!(!c.items_at(Pt(0.0, 1.5)).contains(&ItemRef::Note(0)));
         c.move_by(&[ItemRef::Note(0)], Pt(-3.0, -2.0));
-        assert!(matches!(c.annotations[0], Annotation::Voltage { bend: Some(b), .. } if (b + 0.05).abs() < 1e-9), "negative bends inwards");
+        assert_eq!(shape(&c), (Some(0.05), Some(-0.25)), "down and left: back in, past the line");
+        assert!(Figure::Circuit(c).to_json().contains("\"offset\": -0.25"));
     }
 
     #[test]

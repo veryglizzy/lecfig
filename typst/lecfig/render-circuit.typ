@@ -219,7 +219,7 @@
           let (_, p, q) = cetz.coordinate.resolve(ctx, resolve(a.from), resolve(a.to))
           let (p, q) = ((p.at(0), p.at(1)), (q.at(0), q.at(1)))
           if a.at("invert", default: false) { (p, q) = (q, p) }
-          voltage-arrow(p, q, L(a.content), bend: a.at("bend", default: 0.1), away: middle)
+          voltage-arrow(p, q, L(a.content), bend: a.at("bend", default: 0.1), offset: a.at("offset", default: 0), away: middle)
         })
       }
     }
