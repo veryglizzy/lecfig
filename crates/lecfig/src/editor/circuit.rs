@@ -255,12 +255,15 @@ fn normal(app: &mut App, ch: Option<char>, key: Option<Key>) {
             }
         }
         (Some('x'), _) => {
-            if let Some(it) = edit::hit(circuit(app), app.cursor) {
-                match app.sel.iter().position(|s| *s == it) {
-                    Some(k) => {
+            // Like v, but adding: the next item here that is not selected yet; when all
+            // of them are, x takes them out again one by one.
+            let all = edit::hits(circuit(app), app.cursor);
+            match all.iter().find(|it| !app.sel.contains(it)) {
+                Some(it) => app.sel.push(*it),
+                None => {
+                    if let Some(k) = app.sel.iter().rposition(|s| all.contains(s)) {
                         app.sel.remove(k);
                     }
-                    None => app.sel.push(it),
                 }
             }
         }

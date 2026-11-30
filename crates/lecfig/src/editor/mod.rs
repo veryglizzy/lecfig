@@ -1330,6 +1330,11 @@ mod tests {
         keys(&mut a, &ctx, "v");
         assert_ne!(a.sel[0], first);
         assert!(a.sel == vec![Item::Wire(0)] || a.sel == vec![Item::Wire(1)]);
+        // x adds the items lying here one after another.
+        a.sel.clear();
+        a.cursor = Pt(0.0, -2.0);
+        keys(&mut a, &ctx, "xx");
+        assert_eq!(a.sel.len(), 2, "both wires at this point are selected");
         // On the dot: F turns it into an open circle and back.
         a.cursor = Pt(-1.0, -2.0);
         keys(&mut a, &ctx, "vF");

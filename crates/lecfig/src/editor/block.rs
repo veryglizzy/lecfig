@@ -7,7 +7,7 @@ use eframe::egui::{self, Color32, Key, Rect, Stroke};
 use lecfig_core::model::*;
 use serde_json::Map;
 
-use super::edit::Item;
+use super::edit::{Item, seg_dist};
 use super::{ACCENT, App, Mode, Target};
 
 fn block(app: &App) -> &Block {
@@ -402,15 +402,6 @@ fn edge_points(app: &App, e: &BEdge) -> Vec<Pt> {
     pts
 }
 
-fn seg_dist(p: Pt, a: Pt, b: Pt) -> f64 {
-    let ab = b.sub(a);
-    let len2 = ab.0 * ab.0 + ab.1 * ab.1;
-    if len2 < 1e-9 {
-        return p.dist(a);
-    }
-    let t = (((p.0 - a.0) * ab.0 + (p.1 - a.1) * ab.1) / len2).clamp(0.0, 1.0);
-    p.dist(a.add(ab.scale(t)))
-}
 
 pub fn mouse(app: &mut App, response: &egui::Response, p: Pt) {
     if !response.clicked() {

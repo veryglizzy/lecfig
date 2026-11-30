@@ -89,7 +89,8 @@ pub fn bbox(c: &Circuit, item: Item) -> Option<(Pt, Pt)> {
     }
 }
 
-fn seg_dist(p: Pt, a: Pt, b: Pt) -> f64 {
+/// Distance from `p` to the segment a–b.
+pub fn seg_dist(p: Pt, a: Pt, b: Pt) -> f64 {
     let ab = b.sub(a);
     let len2 = ab.0 * ab.0 + ab.1 * ab.1;
     if len2 < EPS {
@@ -99,49 +100,9 @@ fn seg_dist(p: Pt, a: Pt, b: Pt) -> f64 {
     p.dist(a.add(ab.scale(t)))
 }
 
-/// The item under `p`, preferring parts over wires over annotations.
+/// The item under `p`: the first of [`hits`].
 pub fn hit(c: &Circuit, p: Pt) -> Option<Item> {
-    let mut best: Option<(f64, Item)> = None;
-    fn consider(best: &mut Option<(f64, Item)>, d: f64, it: Item) {
-        if best.is_none_or(|(bd, _)| d < bd) {
-            *best = Some((d, it));
-        }
-    }
-    for (i, e) in c.elements.iter().enumerate() {
-        let d = if let (Some(a), Some(b)) = (e.from, e.to) {
-            seg_dist(p, a, b)
-        } else if let Some((lo, hi)) = bbox(c, Item::Element(i)) {
-            if p.0 >= lo.0 && p.0 <= hi.0 && p.1 >= lo.1 && p.1 <= hi.1 { 0.1 } else { f64::MAX }
-        } else {
-            f64::MAX
-        };
-        if d < 0.4 {
-            consider(&mut best, d, Item::Element(i));
-        }
-    }
-    if best.is_some() {
-        return best.map(|b| b.1);
-    }
-    for (i, w) in c.wires.iter().enumerate() {
-        let pts = wire_points(c, w);
-        for s in pts.windows(2) {
-            let d = seg_dist(p, s[0], s[1]);
-            if d < 0.25 {
-                consider(&mut best, d, Item::Wire(i));
-            }
-        }
-    }
-    if best.is_some() {
-        return best.map(|b| b.1);
-    }
-    for i in 0..c.annotations.len() {
-        if let Some((lo, hi)) = bbox(c, Item::Annotation(i)) {
-            if p.0 >= lo.0 && p.0 <= hi.0 && p.1 >= lo.1 && p.1 <= hi.1 {
-                consider(&mut best, 0.0, Item::Annotation(i));
-            }
-        }
-    }
-    best.map(|b| b.1)
+    hits(c, p).into_iter().next()
 }
 
 /// Everything at `p`, best first (parts, then wires, then annotations, nearest first
